@@ -20,5 +20,5 @@ export function readPage(expectedUrl: string) {
     text += (text ? '\n' : '') + value.slice(0, limit + 1);
   }
   if (!text) return;
-  return { site: location.hostname, title: document.title.slice(0, 500), text: text.slice(0, limit), shortened: text.length > limit };
+  return { site: location.hostname, title: document.title.split(/[?#]/, 1)[0].slice(0, 500), text: text.slice(0, limit), shortened: text.length > limit };
 }

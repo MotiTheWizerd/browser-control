@@ -46,16 +46,8 @@
     </header>
     <aside id="source" hidden>
       <span id="site"></span>
-      <label id="include" hidden title="Send the post and loaded comment text with each message">
-        <input id="use-thread" type="checkbox" checked> <span id="include-label">Include thread</span>
-      </label>
-      <label id="include-images" hidden title="Include up to four images from the main post in this message">
-        <input id="use-images" type="checkbox"> Post images
-      </label>
-      <button id="customize" type="button">Customize</button>
-      <button id="summarize" hidden type="button" title="Draft a summary request">Summarize</button>
+      <span id="activity" role="status">Browser ready</span>
     </aside>
-    <div id="dom-preview" hidden><span></span><button>Save for site</button><button>Undo</button></div>
     </div>
     <main>
       <section id="welcome">
@@ -70,6 +62,7 @@
       <div id="error" role="alert" hidden></div>
     </main>
     <footer>
+      <div id="approval" role="alert" hidden></div>
       <div id="attachments" aria-label="Attached images" role="group" hidden></div>
       <input id="files" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
       <button id="attach" type="button" aria-label="Attach images" title="Attach images or paste a screenshot (Ctrl+V)">
@@ -130,22 +123,6 @@
           </div>
         </template>
       </div>
-    </dialog>
-    <dialog id="designer" aria-labelledby="design-title">
-      <form id="design-form">
-        <div class="row"><h1 id="design-title">Customize site</h1><button type="button" id="design-close" aria-label="Close">×</button></div>
-        <strong id="design-host"></strong>
-        <label for="design-request">What would you change?</label>
-        <textarea required maxlength="2000" rows="4" id="design-request" placeholder="Hide the sidebar and make article text larger…"></textarea>
-        <small>Preview sends your request, site name, element names, matching button labels, IDs, classes and current styles to your model.</small>
-        <button type="button" id="dom-reset" hidden>Remove saved chat edits</button>
-        <button id="design-preview">Preview changes</button>
-        <div role="status" id="design-status"></div>
-        <pre id="design-rules"></pre>
-        <button type="button" id="design-save" hidden>Save for this site</button>
-        <button type="button" id="design-cancel" hidden>Discard preview</button>
-        <button type="button" id="design-remove" hidden>Remove saved changes</button>
-      </form>
     </dialog>
   </body>
 </html>

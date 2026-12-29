@@ -54,7 +54,7 @@ function displayProvider() {
 
 export async function openSettings(selection: Selection) {
   const [prefs, catalogs] = await Promise.all([
-    chrome.storage.local.get(null), chrome.storage.session.get(providers.map(id => id + 'Models')),
+    chrome.storage.local.get(['openai', 'anthropic', 'openaiCredential', 'anthropicCredential']), chrome.storage.session.get(providers.map(id => id + 'Models')),
   ]);
   provider.value = selection.provider;
   for (const id of providers) {

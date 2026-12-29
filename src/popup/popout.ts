@@ -7,7 +7,6 @@ export interface Handoff {
   selection: Selection;
   draft: string;
   images: Attachment[];
-  shareThread: boolean;
 }
 
 // The panel and the floating window share an origin, so the open chat moves

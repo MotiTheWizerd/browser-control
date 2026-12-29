@@ -1,11 +1,8 @@
-// Isolated world, top frame only. The browser releases the preview port
-// when the panel closes, even if it disappears without a pagehide event.
+// Preserve styles saved by earlier versions. New edits go through dom.js.
 (() => {
   if (globalThis.appearanceInstalled && chrome.runtime.id === globalThis.appearanceInstalled) return;
   globalThis.appearanceInstalled = chrome.runtime.id;
   const sheet = new CSSStyleSheet();
-  let saved = '';
-  let preview;
   let revision = 0;
   // Match labels in the isolated world, including nested spans and SVG icons.
   const buttons = 'button, summary, [role="button"]';
@@ -15,7 +12,6 @@
     copy.querySelectorAll('svg, [aria-hidden="true"], [hidden]').forEach(child => child.remove());
     return (copy.textContent.trim() || el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').toLowerCase();
   }
-  globalThis.quillButtonLabels = () => Array.from(document.querySelectorAll(buttons), label);
   let labels = new Set();
   function updateButton(el) {
     const name = el.matches(buttons) ? label(el) : '';
@@ -53,26 +49,10 @@
     const request = ++revision;
     const css = await chrome.runtime.sendMessage({ type: 'appearance.read' }).catch(() => undefined);
     if (request !== revision || typeof css !== 'string') return;
-    saved = css;
-    if (!preview && (css || sheet.cssRules.length)) paint(css);
+    if (css || sheet.cssRules.length) paint(css);
   }
   chrome.runtime.onMessage.addListener(message => {
     if (message.type === 'appearance.refresh') void refresh();
-  });
-  chrome.runtime.onConnect.addListener(port => {
-    if (port.name !== 'appearance') return;
-    port.onMessage.addListener(({ css }) => {
-      if (preview && preview !== port) preview.disconnect();
-      preview = port;
-      paint(css);
-      port.postMessage('applied');
-    });
-    port.onDisconnect.addListener(() => {
-      if (preview !== port) return;
-      preview = undefined;
-      paint(saved);
-      void refresh();
-    });
   });
   window.addEventListener('pageshow', e => { if (e.persisted) void refresh(); });
   void refresh();

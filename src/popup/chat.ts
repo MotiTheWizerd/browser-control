@@ -1,9 +1,8 @@
-import { domTools } from './dom-tools.js';
-import { setupDesigner } from './designer.js';
+import { browserAgent } from '../browser/index.js';
 import { ChatError, streamReply, type Message, type Selection } from './chat-api.js';
 import type { Provider } from './models.js';
 import { readImages, thumbnails, type Attachment } from './images.js';
-import { docked, resetSource, shareThread, sharesThread, sourceContext, sourceWindow, updateSourceControls } from './source.js';
+import { docked, sourceWindow } from './source.js';
 import { popOut, receiveChat } from './popout.js';
 import { renderReply } from './markdown.js';
 import { hasCredential, readCredential } from './credentials.js';
@@ -38,7 +37,46 @@ let resumed: Selection | undefined;
 let pending: AbortController | undefined;
 let revision = 0;
 
+const activity = document.querySelector<HTMLElement>('#activity')!;
+const approval = document.querySelector<HTMLElement>('#approval')!;
+let answer: ((value: string) => void) | undefined;
+
+function requestApproval(reason: string, signal: AbortSignal) {
+  signal.throwIfAborted();
+  return new Promise<void>((resolve, reject) => {
+    const previous = input.placeholder;
+    function finish(approved: boolean) {
+      signal.removeEventListener('abort', abort);
+      approval.hidden = true;
+      answer = undefined;
+      input.placeholder = previous;
+      input.value = '';
+      updateControls();
+      if (approved) resolve();
+      else reject(Error('The user declined. Stop. Do not retry or use an alternative action.'));
+    }
+    function abort() { finish(false); }
+    signal.addEventListener('abort', abort, { once: true });
+    activity.textContent = 'Waiting for approval';
+    approval.textContent = reason + '\nType “approve” to allow this once. Any other reply declines.';
+    approval.hidden = false;
+    answer = value => finish(value.trim().toLowerCase() === 'approve');
+    input.placeholder = 'Approve or decline…';
+    updateControls();
+    input.focus();
+  });
+}
+
+function showActions(node: HTMLElement, actions: string[]) {
+  if (!actions.length) return;
+  const log = document.createElement('small');
+  log.className = 'action-log';
+  log.textContent = actions.join(' · ');
+  node.prepend(log);
+}
+
 function showReply(node: HTMLElement, content: string, search?: SearchReport) {
+  node.querySelector('.action-log')?.remove();
   renderReply(node, search ? withCitations(content, search.citations) : content);
   if (search?.phase === 'searching') node.dataset.search = 'Searching the web…';
   else if (search?.phase === 'searched') {
@@ -46,7 +84,6 @@ function showReply(node: HTMLElement, content: string, search?: SearchReport) {
     node.dataset.search = count ? 'Web search · ' + count + (count === 1 ? ' source' : ' sources')
       : 'Web searched · no citations returned';
   } else if (search?.phase === 'failed') node.dataset.search = 'Search failed';
-  else if (search?.phase === 'unused') node.dataset.search = 'Answered without web search';
   else delete node.dataset.search;
 }
 
@@ -56,8 +93,10 @@ function addMessage(message: Message) {
   node.className = 'message ' + role;
   node.setAttribute('aria-label', role === 'user' ? 'You' : 'Assistant');
   node.dir = 'auto';
-  if (role === 'assistant') showReply(node, content, message.search);
-  else node.textContent = content;
+  if (role === 'assistant') {
+    showReply(node, content, message.search);
+    showActions(node, message.actions ?? []);
+  } else node.textContent = content;
   if (message.role === 'user' && message.source) {
     const note = document.createElement('span');
     note.className = 'context-note';
@@ -80,11 +119,11 @@ function scrollToLatest() {
 
 function updateControls() {
   historyButton.disabled = compose.disabled = popout.disabled = reading || !!pending;
-  updateSourceControls(!!pending, images.length > 0);
-  input.readOnly = settings.disabled = send.hidden = !!pending;
+  settings.disabled = !!pending;
+  input.readOnly = send.hidden = !!pending && !answer;
   web.disabled = !!pending;
   attach.disabled = reading || !!pending;
-  send.disabled = reading || !!pending || (!input.value.trim() && !images.length);
+  send.disabled = reading || (!!pending && !answer) || (!input.value.trim() && !images.length);
   stop.hidden = !pending;
   thread.setAttribute('aria-busy', String(!!pending));
 }
@@ -149,7 +188,6 @@ function resumeChat(chat?: Conversation) {
   conversations[selection.provider] = active;
   showChat(active);
   renderPreviews();
-  resetSource(chat?.saved ?? 'new');
   void syncSelection();
 }
 
@@ -161,7 +199,6 @@ setupHistory({
       const active = newChat(selection.provider);
       conversations[selection.provider] = active;
       showChat(active);
-      resetSource('new');
       return;
     }
     for (const chat of Object.values(conversations)) {
@@ -172,7 +209,7 @@ setupHistory({
 
 async function syncSelection() {
   const version = ++revision;
-  const prefs = await chrome.storage.local.get(null);
+  const prefs = await chrome.storage.local.get(['webSearch', 'active', 'openai', 'anthropic', 'openaiCredential', 'anthropicCredential']);
   if (version !== revision || pending) return;
   web.value = searchMode(prefs.webSearch);
   const provider = resumed?.provider ?? (prefs.active === 'anthropic' ? 'anthropic' : 'openai');
@@ -184,7 +221,6 @@ async function syncSelection() {
     : 'Choose a model and add your API key in Settings.';
   if (selection.provider !== provider) {
     showChat(conversations[provider]);
-    resetSource(conversations[provider].saved ?? 'new');
   }
   if (selection.provider !== provider || selection.model !== model) error.hidden = true;
   selection = { provider, model };
@@ -192,6 +228,7 @@ async function syncSelection() {
 
 async function submit() {
   const draft = input.value;
+  if (answer) { answer(draft); return; }
   if (pending || reading || (!draft.trim() && !images.length)) return;
   const controller = new AbortController();
   pending = controller;
@@ -207,6 +244,7 @@ async function submit() {
   let content = '';
   let timer: number | undefined;
   const search = new SearchTurn(mode, schedule);
+  const actions: string[] = [];
 
   function schedule() {
     if (timer === undefined) timer = window.setTimeout(paint, 60);
@@ -219,6 +257,7 @@ async function submit() {
     // In On mode, withhold generated text until the provider confirms a search.
     const waiting = mode === 'on' && search.report.phase !== 'searched';
     showReply(reply, waiting ? '' : content, search.report);
+    showActions(reply, actions);
     if (atBottom) scrollToLatest();
   }
 
@@ -229,10 +268,18 @@ async function submit() {
     if (!model || typeof key !== 'string' || !key) {
       throw new ChatError('Open Settings to add an API key and select a chat model.');
     }
-    const context = await sourceContext(controller.signal);
+    const windowId = await sourceWindow;
+    if (!windowId) throw new ChatError('The browser window is no longer available.');
+    const { agent, host } = await browserAgent(windowId, controller.signal, reason => requestApproval(reason, controller.signal),
+      (name, state) => {
+        const label = name.replaceAll('_', ' ');
+        activity.textContent = state === 'running' ? label + '…' : 'Thinking…';
+        if (state !== 'running') actions.push(label + (state === 'failed' ? ' failed' : ''));
+        schedule();
+      });
     controller.signal.throwIfAborted();
-    question.source = context?.note;
-    question.postImages = context?.images;
+    question.source = host;
+    activity.textContent = 'Thinking…';
     input.value = '';
     images = [];
     renderPreviews();
@@ -241,8 +288,7 @@ async function submit() {
     reply = addMessage({ role: 'assistant', content: '' });
     scrollToLatest();
     try {
-      for await (const text of streamReply(selection, key, [...history, question], controller.signal, context?.data, search, context?.kind,
-        context?.page.documentId ? domTools(context.page, controller.signal) : undefined)) {
+      for await (const text of streamReply(selection, key, [...history, question], controller.signal, undefined, search, undefined, agent)) {
         content += text;
         schedule();
       }
@@ -253,10 +299,9 @@ async function submit() {
       }
     }
     if (!content.trim()) throw new ChatError('No text returned. Try another chat model in Settings.');
-    history.push(question, { role: 'assistant', content, search: search.report });
-    resetSource();
+    history.push(question, { role: 'assistant', content, actions, search: search.report });
     try {
-      const result = await saveChat(chat, model, context);
+      const result = await saveChat(chat, model, host ? { topic: host, postId: 'page' } : undefined);
       if (result !== 'saved') {
         error.textContent = result === 'fork'
           ? 'Another window continued this chat. Your version was saved separately.'
@@ -279,6 +324,13 @@ async function submit() {
       reply?.remove();
     }
     welcome.hidden = !!thread.childElementCount;
+    if (actions.length) {
+      if (!reply?.isConnected) {
+        if (user) thread.append(user);
+        reply = addMessage({ role: 'assistant', content: 'Turn interrupted. Check the page before retrying.', actions });
+      }
+      welcome.hidden = false;
+    }
     input.value = draft;
     images = question.images ?? [];
     renderPreviews();
@@ -289,6 +341,7 @@ async function submit() {
     error.hidden = false;
     scrollToLatest();
   } finally {
+    activity.textContent = 'Browser ready';
     pending = undefined;
     updateControls();
     input.focus();
@@ -305,7 +358,6 @@ popout.addEventListener('click', async () => {
     if (!windowId) throw new Error('No browser window');
     await popOut(windowId, {
       chat: conversations[selection.provider], selection, draft: input.value, images,
-      shareThread: sharesThread(),
     });
     window.close();
   } catch {
@@ -323,7 +375,6 @@ receiveChat(handoff => {
   images = handoff.images;
   showChat(handoff.chat);
   renderPreviews();
-  shareThread(handoff.shareThread);
   void syncSelection();
   input.focus();
 });
@@ -368,5 +419,3 @@ stop.addEventListener('click', () => pending?.abort());
 window.addEventListener('pagehide', () => pending?.abort());
 chrome.storage.local.onChanged.addListener(syncSelection);
 void syncSelection();
-
-setupDesigner(() => selection);

@@ -86,6 +86,8 @@ export class SearchTurn {
     });
   }
 
+  startRound() { this.offsets.clear(); }
+
   observe(event: SearchEvent) {
     if (this.mode === 'off') return;
     const before = this.report.phase;

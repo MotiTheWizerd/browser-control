@@ -62,8 +62,7 @@ local across restarts and updates with the same extension ID. Uninstalling
 or clearing extension data removes it. Earlier versions kept no archive
 to import.
 
-OpenAI and Claude keep separate conversations. An existing chat resumed
-from a different Reddit post starts with **Include thread** unchecked.
+OpenAI and Claude keep separate conversations.
 Two windows continuing the same saved version create separate histories
 if their replies diverge.
 
@@ -75,7 +74,7 @@ applies to new messages in all windows.
 - **Auto** (default) lets the selected model decide when to search.
 - **On** requires a provider-confirmed search. If the provider returns
   an answer without searching, the extension restores your draft.
-- **Off** sends no web search tool. Page sharing has its own controls.
+- **Off** sends no web search tool. Browser actions remain available.
 
 Try asking “Search the web for the latest stable Chrome release and cite
 the official announcement.” The status above the reply reflects provider
@@ -87,96 +86,79 @@ in addition to tokens. Each request allows up to three search tool calls.
 Availability depends on the model and account. Searching the public web
 does not give the agent control of your browser or access to private tabs.
 
-### Follow the active page
+### Control the browser from chat
 
-Both the side panel and the pop-out follow the active tab in the browser
-window where you opened the chat. Switching tabs or navigating keeps your
-messages and draft. The extension requests HTTP and HTTPS site access for
-this feature. Reload the extension after updating and allow access in your
-browser. Internal browser pages and restricted sites may be unavailable.
+Ask “Can you move to Reddit?” or “Switch to the open Reddit tab and
+summarize the discussion.” The agent can switch to an existing tab, open
+a missing site, inspect the destination and continue in the same turn.
+The side panel and the pop-out both operate in their original browser
+window. Use a model with function calling. The action log above a reply
+shows the browser tools the extension ran.
 
-**Include page** starts checked in a new chat. Each time you send, the
-extension reads the current page and sends the hostname, title and up to
-24,000 characters of rendered text to your selected provider. This can
-include private information on signed-in pages. Uncheck it before asking
-about something else. That choice follows you across sites, including
-Reddit posts, until you enable sharing again or start a new chat.
+The extension always offers the browser tools, including in resumed
+conversations. Each turn starts with the current hostname, the message
+and chat history. The model requests tab titles, page contents, visual
+context and element details as needed. This can include private text on
+signed-in sites. Raw tool results stay out of saved chat history. A reply
+can quote them. Browser tool calls can take multiple model requests and
+incur additional costs.
 
-Navigation alone sends nothing. **Summarize** turns sharing on and drafts
-a question. The general reader skips standard form fields and editable
-regions. It does not capture screenshots, embedded frames or video.
+| Task | Example |
+| --- | --- |
+| Navigate | “Find my existing GitHub tab. Go back one page.” |
+| Manage tabs | “Duplicate this tab and pin the copy.” |
+| Read | “Compare the tables on these two tabs.” |
+| Inspect | “Find the pricing link and show me the section.” |
+| Interact | “Fill the search field with TypeScript, then press Enter.” |
+| See | “Take a screenshot of this viewport and tell me what is clipped.” |
+| Edit | “Make the green Code button next to Add file red.” |
+| Keep changes | “Save those changes for this site.” |
+| Revert | “Undo the preview” or “Remove all saved changes for this site.” |
 
-### Customize a website
+For a protected step, the composer shows the action and site. Type
+**approve** to authorize that step once. Any other reply declines and
+blocks further browser actions for the turn. Stop interrupts the turn.
+Actions already performed can remain in effect.
 
-With **Include page** enabled, ask in chat to change the green Code
-button beside Add file to red. The model can call `inspect_dom` and
-`edit_dom` during a conversation, including on follow-ups. Inspection
-shares matching visible labels, nearby text, element classes, roles and
-computed styles. Edits target individual inspected elements and can
-change inline styles or replace plain leaf text. Results go back to the
-model. These tools require a model that supports function calling.
+The extension asks before screenshots, closing a tab, removing saved
+site edits, pressing Enter and clicking most controls. Ordinary link
+navigation, opening tabs, filling fields, choosing options and changing
+styles can run immediately. Some sites autosave or act on input and
+navigation. Review sensitive work before asking the agent to interact.
+The extension skips password inputs and filters common sensitive fields.
+Screenshots can contain any visible information.
 
-Review changes directly on the page. Choose **Undo** to discard the
-live preview or **Save for site** to persist it locally. Closing chat
-discards a pending preview. **Customize → Remove saved chat edits**
-removes persisted DOM edits. Saved edits use element paths and may stop
-matching after layout changes. The separate Customize editor saves its
-own CSS rules.
+The manifest requests `<all_urls>` to allow screenshot capture after a
+tab switch. Page scripts run on HTTP and HTTPS. Browser-internal pages,
+protected pages, embedded frames and shadow DOM are outside the editor.
+A website may ignore synthetic input. The agent cannot execute arbitrary
+JavaScript. Each turn is limited to 16 provider rounds and 32 browser
+calls. If you change tabs manually during a request, send a new message
+to continue on the new tab.
 
-Alternatively, click **Customize** in the source bar and describe a visual change, such as
-“Hide the sidebar and make paragraphs 19px.” Choose **Preview changes**.
-Review the page and the proposed rules. You can request refinements,
-discard the preview, or choose **Save for this site**. Closing the editor
-discards an unsaved preview. **Remove saved changes** restores the site.
+### Local website changes
 
-Rules are local to this browser profile and apply on all paths of the
-exact hostname, across HTTP and HTTPS, even when chat is closed. Separate
-subdomains have separate designs. Reload tabs open during an extension
-update. Changes to the site's markup may break a saved design.
-
-Preview is a separate model request, independent of Include page and Web
-search. It sends the hostname, a sample of element names, IDs and classes,
-current customization rules and the request. IDs and classes may contain
-site-specific identifiers. Applying a saved style needs no model call.
-
-The extension accepts a limited set of colors, typography, spacing, sizing,
-alignment and hiding rules on simple selectors. It runs no model-generated
-scripts. Embedded frames and shadow DOM are outside the scope of the editor.
+The agent edits styles and plain text directly on inspected elements.
+Ask for refinements in chat. A preview belongs to the current document.
+Save before closing chat, reloading, navigating away or popping out.
+Changes saved locally for the exact hostname apply across paths,
+including after restarting the browser. Markup changes can break saved
+element paths. Resetting a site clears both chat edits and older styles
+saved in the former customization editor.
 
 ### Reddit
 
-Open a Reddit post with the chat open. The side panel follows the active tab
-and shows the source subreddit. Ask a question in your own words or use
-**Summarize** to fill in a request, then press Enter.
+Ask for a summary of a post and its comments. The reader can extract
+10,000 characters of post text and up to 150 loaded comments with a
+combined 24,000 characters. Expand more replies and ask the agent to
+read again. The generic reader returns up to 24,000 characters of page
+text. The agent can also scroll and read the current viewport.
 
-With **Include thread** checked (the default on Reddit posts), each send
-reads the original tab and includes one fresh snapshot with the request.
-It contains the title, post text, available image descriptions and loaded
-comment text with reply relationships. The count on your message shows how many comments went to
-the model. Expand more replies on Reddit and send again to refresh.
-
-Long threads are shortened to 10,000 characters of post text and up to
-150 comments with a combined 24,000 characters. Uncheck **Include thread**
-to skip the snapshot. Earlier chat replies remain in the conversation.
-
-### Ask about Reddit post images
-
-Ask “What does the screenshot in the main post show?” or check **Post
-images** before sending. Common image words automatically check this
-box. You can override it for the current message. It requires **Include
-thread** and a model that accepts images.
-
-When checked, the extension fetches up to four images found in the main
-post from i.redd.it, preview.redd.it and external-preview.redd.it. It
-uses a static frame, scales the longest edge to at most 2,048 pixels
-and sends the pictures with your message. Image input may cost extra.
-The chat shows thumbnails and how many were included. If none load,
-the draft stays editable. Uncheck **Post images** and paste a screenshot
-to provide the image yourself.
-
-Post images are kept with the saved chat for display. Follow-ups send fresh post
-images only when the box is checked again. Manually attached images still
-follow the history behavior below.
+For a visual question the model can request up to four Reddit-hosted
+images from the main post. These are scaled to a maximum of 2,048 pixels
+on the longest edge. Choose a model with vision support. Tool images
+and approved screenshots are sent for the current turn. Manual image
+attachments follow the history behavior below.
 
 ### Send images
 
@@ -205,11 +187,20 @@ without previous images.
 
 After edits, run `npm run build` again and click **Reload** on the extension
 card. The build replaces `dist`. Run `npm run check` for type checking alone.
-Run `npm test` to build and test local history, Markdown rendering and the chat adapters with simulated streams.
+Run `npm test` for the build and automated tests, including simulated
+provider calls. For a browser test, run
+`BROWSER_BIN=/usr/bin/brave-browser node scripts/browser-smoke.mjs`
+after building, adjusting the executable path as needed. It uses a
+temporary profile, fixture pages and scripted model responses. It checks
+the extension in the browser without using an API key.
 
 ## Structure
 
 - `public/` contains the manifest and popup HTML copied into the build.
+- `src/browser/` holds the shared typed tool registry and browser actions.
+  Register a schema and handler together. The registry builds provider
+  definitions and validates arguments before dispatch. The context
+  tracks the active tab and document through each turn.
 - `src/popup/` handles settings and chat. The page owns each request
   and aborts it on close. It sends `extension.ping` when it opens.
 - `src/popup/markdown.ts` formats assistant replies with the local markdown-it

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Registry } from '../dist/browser/registry.js';
 import { streamReply } from '../dist/popup/chat-api.js';
 import { redditPost } from '../dist/sites/reddit.js';
 
@@ -155,11 +156,13 @@ for (const provider of ['openai', 'anthropic']) {
     const turns = [{ role: 'user', content: 'Make Code red' }, { role: 'assistant', content: 'Beside Add file?' },
       { role: 'user', content: 'so do it?' }];
     const called = [];
+    const registry = new Registry();
+    for (const name of ['inspect_dom','edit_dom']) registry.add(name, name, {}, async () => ({}));
     const result = await Array.fromAsync(streamReply({ provider, model: 'test' }, 'fake', turns,
-      new AbortController().signal, '{}', undefined, 'page', async (name, args) => {
+      new AbortController().signal, '{}', undefined, 'page', { instructions: 'Browser active', registry, call: async (name, args) => {
         called.push([name, args]);
         return name === 'inspect_dom' ? [{ id: 'target' }] : { actual: 'rgb(255, 0, 0)' };
-      }));
+      } }));
     assert.deepEqual(called.map(([name]) => name), ['inspect_dom', 'edit_dom']);
     assert.equal(called[1][1].changes[0].id, 'target');
     assert.match(JSON.stringify(requests[0]), /Make Code red/);
