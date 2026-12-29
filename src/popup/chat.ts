@@ -1,7 +1,8 @@
 import { ChatError, streamReply, type Message, type Selection } from './chat-api.js';
 import type { Provider } from './models.js';
 import { readImages, thumbnails, type Attachment } from './images.js';
-import { resetSource, sourceContext, updateSourceControls } from './source.js';
+import { docked, resetSource, shareThread, sharesThread, sourceContext, sourceTab, updateSourceControls } from './source.js';
+import { popOut, receiveChat } from './popout.js';
 import { renderReply } from './markdown.js';
 import { hasCredential, readCredential } from './credentials.js';
 import { searchMode, SearchTurn, withCitations, type SearchReport } from './web-search.js';
@@ -20,6 +21,8 @@ const send = document.querySelector<HTMLButtonElement>('#send')!;
 const stop = document.querySelector<HTMLButtonElement>('#stop')!;
 const settings = document.querySelector<HTMLButtonElement>('#settings')!;
 const historyButton = document.querySelector<HTMLButtonElement>('#history')!;
+const compose = document.querySelector<HTMLButtonElement>('#compose')!;
+const popout = document.querySelector<HTMLButtonElement>('#popout')!;
 const web = document.querySelector<HTMLSelectElement>('#web')!;
 const attach = document.querySelector<HTMLButtonElement>('#attach')!;
 const picker = document.querySelector<HTMLInputElement>('#files')!;
@@ -74,7 +77,7 @@ function scrollToLatest() {
 }
 
 function updateControls() {
-  historyButton.disabled = reading || !!pending;
+  historyButton.disabled = compose.disabled = popout.disabled = reading || !!pending;
   updateSourceControls(!!pending, images.length > 0);
   input.readOnly = settings.disabled = send.hidden = !!pending;
   web.disabled = !!pending;
@@ -289,6 +292,38 @@ async function submit() {
     void syncSelection();
   }
 }
+
+popout.hidden = !docked;
+document.body.classList.toggle('docked', docked);
+popout.addEventListener('click', async () => {
+  popout.disabled = true;
+  try {
+    const tabId = await sourceTab();
+    if (!tabId) throw new Error('No active tab');
+    await popOut(tabId, {
+      chat: conversations[selection.provider], selection, draft: input.value, images,
+      shareThread: sharesThread(),
+    });
+    window.close();
+  } catch {
+    error.textContent = 'Could not open the floating window. Your chat is still here.';
+    error.hidden = false;
+    scrollToLatest();
+  } finally {
+    updateControls();
+  }
+});
+receiveChat(handoff => {
+  resumed = selection = handoff.selection;
+  conversations[selection.provider] = handoff.chat;
+  input.value = handoff.draft;
+  images = handoff.images;
+  showChat(handoff.chat);
+  renderPreviews();
+  shareThread(handoff.shareThread);
+  void syncSelection();
+  input.focus();
+});
 
 settings.addEventListener('click', () => void openSettings(selection));
 document.querySelector('#settings-dialog')!.addEventListener('settings-saved', () => {

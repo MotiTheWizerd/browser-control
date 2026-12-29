@@ -1,11 +1,15 @@
-#history {
+#history, #compose, #popout {
   color: var(--accent);
   background: transparent;
   border: none;
   padding: 5px;
   border-radius: 8px;
+  flex: none;
 }
-#history:hover { background: var(--line); }
+:is(#history, #compose, #popout):disabled { opacity: .45; }
+/* The browser already names the extension above a docked panel. */
+.docked .identity strong { display: none; }
+:is(#history, #compose, #popout):enabled:hover { background: var(--line); }
 @media (max-width: 405px) {
   header { gap: 5px; padding-inline: 7px; }
   .web svg { display: none; }

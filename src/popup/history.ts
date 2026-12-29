@@ -51,11 +51,12 @@ export function setupHistory(actions: {
         status.textContent = 'This chat was deleted in another window.';
         return;
       }
-      if (!dialog.open) return;
+      if (id && !dialog.open) return;
       if (id !== actions.current() && (document.querySelector('textarea')!.value.trim()
         || document.querySelector('#attachments img')) && !confirm('Discard your unsent draft and switch chats?')) return;
       actions.resume(chat);
       dialog.close();
+      document.querySelector('textarea')!.focus();
     } catch {
       status.textContent = 'Could not open this chat. Try again.';
     } finally {
@@ -102,5 +103,7 @@ export function setupHistory(actions: {
   });
   search.addEventListener('input', render);
   document.querySelector('#history-close')!.addEventListener('click', () => dialog.close());
-  document.querySelector('#new-chat')!.addEventListener('click', () => void resume());
+  for (const button of document.querySelectorAll('#new-chat, #compose')) {
+    button.addEventListener('click', () => void resume());
+  }
 }

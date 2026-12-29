@@ -37,7 +37,8 @@ and 17 px in windows at least 600 px wide. Your messages stay literal.
 Use the square button to stop a reply.
 If a reply fails or you stop it, the draft returns for editing.
 
-Each window starts a fresh chat. Sending includes the current message
+Opening the panel starts a fresh chat. **+** in the header starts another one.
+Sending includes the current message
 and completed turns from the selected conversation. Changing models
 within the same provider keeps that context. The extension uses the OpenAI
 Responses API with `store: false` and the Anthropic Messages API. Provider
@@ -88,8 +89,8 @@ does not give the agent control of your browser or access to private tabs.
 
 ### Reddit
 
-Open a Reddit post in Chrome and press **Ctrl+Shift+Y** there. The chat
-shows the source subreddit. Ask a question in your own words or use
+Open a Reddit post with the chat open. The side panel follows the active tab
+and shows the source subreddit. Ask a question in your own words or use
 **Summarize** to fill in a request, then press Enter.
 
 With **Include thread** checked (the default on Reddit posts), each send
@@ -101,10 +102,13 @@ the model. Expand more replies on Reddit and send again to refresh.
 Long threads are shortened to 10,000 characters of post text and up to
 150 comments with a combined 24,000 characters. Uncheck **Include thread**
 to skip the snapshot. Earlier chat replies remain in the conversation.
-Use a new chat if you navigate to another post.
+Switching to another post switches
+the source and includes it unless you unchecked **Include thread**. A floating
+window stays with the tab it was opened for.
 
-The extension uses temporary **activeTab** access and **scripting**.
-Other sites show their hostname locally. Their contents stay out of chat.
+The extension can read Reddit tabs, and does so only when you send with
+**Include thread** checked. Other sites show their hostname if you activated
+the extension there, or **Page not shared**. Their contents stay out of chat.
 
 ### Ask about Reddit post images
 
@@ -135,8 +139,8 @@ per side. Click a preview to remove it. Send with or without a caption.
 Attachments stay in memory until you send them. The provider receives
 the original image files, which may include metadata. Check for sensitive
 details before sending. Follow-ups resend the images in that provider's
-conversation and may incur additional charges. Open a fresh window with
-**Ctrl+Shift+Y** to start without previous images.
+conversation and may incur additional charges. Use **+** to start
+without previous images.
 
 ## Build and load
 
@@ -144,10 +148,11 @@ conversation and may incur additional charges. Open a fresh window with
 2. Open `chrome://extensions` and enable **Developer mode**.
 3. Choose **Load unpacked** and select the project's `dist` folder.
 4. Open **Writing Assistant** from Chrome's Extensions menu. A green dot
-   and **Ready** confirm the worker replied. Each activation opens a new
-   380 × 460 chat window. Choose a text model in Settings before sending.
-5. Press **Ctrl+Shift+Y** to open a new chat. If another extension already
-   uses that shortcut, the chat window links to Chrome's shortcut settings.
+   and **Ready** confirm the worker replied. The chat opens in
+   the browser's side panel. The pop-out button moves the open chat, with its
+   draft, to a floating window. Choose a text model in Settings before sending.
+5. Press **Ctrl+Shift+Y** to open the panel. If another extension already
+   uses that shortcut, the chat links to Chrome's shortcut settings.
 
 After edits, run `npm run build` again and click **Reload** on the extension
 card. The build replaces `dist`. Run `npm run check` for type checking alone.
@@ -156,13 +161,13 @@ Run `npm test` to build and test local history, Markdown rendering and the chat 
 ## Structure
 
 - `public/` contains the manifest and popup HTML copied into the build.
-- `src/popup/` handles settings and chat. The window owns each request
+- `src/popup/` handles settings and chat. The page owns each request
   and aborts it on close. It sends `extension.ping` when it opens.
 - `src/popup/markdown.ts` formats assistant replies with the local markdown-it
   browser module and styles them with `public/markdown.css`. The renderer
   escapes embedded HTML, shows image descriptions and links only to HTTP
   or HTTPS URLs. Follow-ups use the original Markdown.
-- `src/background/` opens a chat on toolbar or shortcut activation.
+- `src/background/` opens the side panel on toolbar or shortcut activation.
   It registers the message listener at module load so Chrome
   can wake the worker for incoming messages.
 - `src/shared/messages.ts` defines the event names and validates message

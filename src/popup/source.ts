@@ -11,47 +11,89 @@ const useImages = document.querySelector<HTMLInputElement>('#use-images')!;
 const summarize = document.querySelector<HTMLButtonElement>('#summarize')!;
 const input = document.querySelector('textarea')!;
 
-const tabId = Number(location.hash.slice(1));
-async function identifySource() {
-  if (!Number.isInteger(tabId) || tabId <= 0) return;
-  const tab = await chrome.tabs.get(tabId).catch(() => undefined);
-  if (!tab?.url) return;
-  const url = new URL(tab.url);
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return;
-  const post = redditPost(url);
-  site.textContent = site.title = post?.label ?? url.hostname;
+// A floating window keeps the tab it was opened for. The side panel has no
+// tab in its address and follows the active tab of its browser window.
+const pinned = Number(location.hash.slice(1)) || undefined;
+export const docked = !pinned;
+const panelWindow = pinned ? undefined : chrome.windows.getCurrent().then(window => window.id);
+
+type Post = ReturnType<typeof redditPost>;
+let current: { tabId?: number; post?: Post } = {};
+let declined = false;
+
+// Chrome only reveals the address of Reddit tabs and of pages where the user
+// activated the extension. Everything else stays unnamed.
+function showSource(tab: chrome.tabs.Tab) {
+  const url = tab.url ? new URL(tab.url) : undefined;
+  const readable = url?.protocol === 'https:' || url?.protocol === 'http:';
+  const post = readable ? redditPost(url) : undefined;
+  site.textContent = site.title = post?.label ?? (readable ? url.hostname : 'Page not shared');
   source.hidden = false;
   include.hidden = imageLabel.hidden = summarize.hidden = !post;
-  return post;
+  const moved = post?.id !== current.post?.id;
+  current = { tabId: tab.id, post };
+  if (moved && post) {
+    enabled.checked = !declined;
+    manualImages = undefined;
+  }
+  syncImages();
 }
-const initial = identifySource();
+
+async function identifySource() {
+  // Keep the last post if the tab was closed, so sending reports the failure.
+  const tab = pinned ? await chrome.tabs.get(pinned).catch(() => undefined)
+    : (await chrome.tabs.query({ active: true, windowId: await panelWindow }))[0];
+  if (tab) showSource(tab);
+  return current;
+}
 let manualImages: boolean | undefined;
 let hasUploads = false;
+const initial = identifySource();
+chrome.tabs.onUpdated.addListener(async (id, _change, tab) => {
+  if (pinned ? id === pinned : tab.active && tab.windowId === await panelWindow) showSource(tab);
+});
+if (docked) chrome.tabs.onActivated.addListener(async ({ windowId }) => {
+  if (windowId === await panelWindow) void identifySource();
+});
 
 function syncImages() {
   useImages.disabled = enabled.disabled || !enabled.checked;
   useImages.checked = enabled.checked && (manualImages ?? asksForPostImages(input.value, hasUploads));
 }
-enabled.addEventListener('change', syncImages);
+enabled.addEventListener('change', () => { declined = !enabled.checked; syncImages(); });
 useImages.addEventListener('change', () => { manualImages = useImages.checked; });
 
 export function resetSource(chat?: { postId?: string } | 'new') {
   manualImages = undefined;
+  if (chat) declined = false;
   if (chat === 'new') enabled.checked = true;
   else if (chat) {
     enabled.checked = false;
-    void initial.then(post => { enabled.checked = !!post && post.id === chat.postId; syncImages(); });
+    void initial.then(() => { enabled.checked = !!current.post && current.post.id === chat.postId; syncImages(); });
   }
   syncImages();
 }
 
 summarize.addEventListener('click', () => {
   enabled.checked = true;
+  declined = false;
   const prompt = 'Summarize the post and the main points of agreement and disagreement in the comments.';
   input.value = input.value.trim() ? prompt + '\n' + input.value : prompt;
   input.dispatchEvent(new Event('input'));
   input.focus();
 });
+
+export const sharesThread = () => enabled.checked;
+export function shareThread(on: boolean) {
+  manualImages = undefined;
+  enabled.checked = on;
+  declined = !on;
+  syncImages();
+}
+
+export async function sourceTab() {
+  return (await identifySource()).tabId;
+}
 
 export function updateSourceControls(locked: boolean, uploads: boolean) {
   hasUploads = uploads;
@@ -60,8 +102,8 @@ export function updateSourceControls(locked: boolean, uploads: boolean) {
 }
 
 export async function sourceContext(signal: AbortSignal) {
-  const post = await initial;
-  if (!post || !enabled.checked) return;
+  const { tabId, post } = await identifySource();
+  if (!tabId || !post || !enabled.checked) return;
   const requested = useImages.checked;
   const results = await chrome.scripting.executeScript({
     target: { tabId }, func: readRedditThread, args: [post.id, requested],
@@ -69,7 +111,7 @@ export async function sourceContext(signal: AbortSignal) {
   signal.throwIfAborted();
   const snapshot = results[0]?.result;
   if (!snapshot) {
-    throw new ChatError('Could not read the original post. Open chat from the loaded Reddit thread or uncheck Include thread.');
+    throw new ChatError('Could not read the original post. Wait for it to finish loading and try again, or uncheck Include thread.');
   }
   const { media, ...thread } = snapshot;
   const photos = requested ? await loadPostImages(media, signal) : undefined;
