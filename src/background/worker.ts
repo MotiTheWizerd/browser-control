@@ -26,3 +26,19 @@ chrome.storage.local.onChanged.addListener(async changes => {
     }
   }
 });
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (!hasType(message, 'dom.read') || !sender.url || sender.frameId !== 0) return;
+  const key = 'dom:' + new URL(sender.url).hostname;
+  chrome.storage.local.get(key).then(data => respond(data[key] ?? [])).catch(() => respond([]));
+  return true;
+});
+
+chrome.storage.local.onChanged.addListener(async changes => {
+  if (!Object.keys(changes).some(key => key.startsWith('dom:'))) return;
+  for (const tab of await chrome.tabs.query({})) {
+    if (tab.id && tab.url && changes['dom:' + new URL(tab.url).hostname]) {
+      void chrome.tabs.sendMessage(tab.id, { type: 'dom.refresh' }).catch(() => {});
+    }
+  }
+});

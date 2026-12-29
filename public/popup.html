@@ -55,6 +55,7 @@
       <button id="customize" type="button">Customize</button>
       <button id="summarize" hidden type="button" title="Draft a summary request">Summarize</button>
     </aside>
+    <div id="dom-preview" hidden><span></span><button>Save for site</button><button>Undo</button></div>
     </div>
     <main>
       <section id="welcome">
@@ -137,6 +138,7 @@
         <label for="design-request">What would you change?</label>
         <textarea required maxlength="2000" rows="4" id="design-request" placeholder="Hide the sidebar and make article text larger…"></textarea>
         <small>Preview sends your request, site name, element names, matching button labels, IDs, classes and current styles to your model.</small>
+        <button type="button" id="dom-reset" hidden>Remove saved chat edits</button>
         <button id="design-preview">Preview changes</button>
         <div role="status" id="design-status"></div>
         <pre id="design-rules"></pre>

@@ -80,9 +80,9 @@ export function setupDesigner(selection: () => Selection) {
     }
   }
 
-  async function open(instruction = '', auto = false) {
+  async function open() {
     host = '';
-    request.value = instruction;
+    request.value = '';
     saved = undefined;
     document.querySelector('#design-host')!.textContent = '';
     status.textContent = '';
@@ -91,16 +91,19 @@ export function setupDesigner(selection: () => Selection) {
     await run(async signal => {
       const tab = await active();
       const key = styleKey(tab.host);
-      const rules = (await chrome.storage.local.get(key))[key];
+      const domKey = 'dom:' + tab.host;
+      const prefs = await chrome.storage.local.get([key, domKey]);
+      const rules = prefs[key];
+      const reset = document.querySelector<HTMLButtonElement>('#dom-reset')!;
+      reset.hidden = !prefs[domKey];
+      reset.onclick = async () => { await chrome.storage.local.remove(domKey); reset.hidden = true; };
       signal.throwIfAborted();
       host = tab.host;
       tabId = tab.id;
       document.querySelector('#design-host')!.textContent = host;
       saved = rules ? compileDesign(rules) : undefined;
       discard();
-      if (auto) await preview(signal);
     });
-    return draft ? host : undefined;
   }
   document.querySelector('#customize')!.addEventListener('click', () => void open());
 
@@ -200,5 +203,4 @@ export function setupDesigner(selection: () => Selection) {
     controller = undefined;
     discard();
   };
-  return open;
 }

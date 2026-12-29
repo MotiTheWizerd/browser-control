@@ -129,3 +129,41 @@ test('Claude accepts an image alone as a base64 block without an empty text bloc
     ] },
   ]);
 });
+
+for (const provider of ['openai', 'anthropic']) {
+  test(provider + ' lets the model inspect and edit on a conversational follow-up', async t => {
+    const claude = provider === 'anthropic';
+    const requests = [];
+    t.mock.method(globalThis, 'fetch', async (_, options) => {
+      const body = JSON.parse(options.body);
+      requests.push(body);
+      assert.deepEqual(body.tools.map(tool => tool.name), ['inspect_dom', 'edit_dom']);
+      const index = requests.length - 1;
+      if (index === 2) return claude
+        ? stream({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Applied' } }, { type: 'message_stop' })
+        : stream({ type: 'response.output_text.delta', delta: 'Applied' }, { type: 'response.completed' });
+      const name = index ? 'edit_dom' : 'inspect_dom';
+      const args = JSON.stringify(index ? { changes: [{ id: 'target', property: 'background-color', value: '#ff0000' }] } : { query: 'Code' });
+      if (claude) return stream(
+        { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', name, id: name, input: {} } },
+        ...[args.slice(0, 4), args.slice(4)].map(partial_json => ({ type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json } })),
+        { type: 'message_stop' });
+      return stream({ type: 'response.completed', response: { output: [
+        { type: 'function_call', name, call_id: name, arguments: args },
+      ] } });
+    });
+    const turns = [{ role: 'user', content: 'Make Code red' }, { role: 'assistant', content: 'Beside Add file?' },
+      { role: 'user', content: 'so do it?' }];
+    const called = [];
+    const result = await Array.fromAsync(streamReply({ provider, model: 'test' }, 'fake', turns,
+      new AbortController().signal, '{}', undefined, 'page', async (name, args) => {
+        called.push([name, args]);
+        return name === 'inspect_dom' ? [{ id: 'target' }] : { actual: 'rgb(255, 0, 0)' };
+      }));
+    assert.deepEqual(called.map(([name]) => name), ['inspect_dom', 'edit_dom']);
+    assert.equal(called[1][1].changes[0].id, 'target');
+    assert.match(JSON.stringify(requests[0]), /Make Code red/);
+    assert.match(JSON.stringify(requests[2]), /rgb\(255, 0, 0\)/);
+    assert.deepEqual(result, ['Applied']);
+  });
+}

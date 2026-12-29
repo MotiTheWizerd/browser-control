@@ -23,19 +23,6 @@ test('site styles reject unlisted targets, arbitrary CSS and resource loads', ()
   for (const invalid of [null, [], Array(61).fill(rule)]) assert.throws(() => compileDesign(invalid));
 });
 
-import { designRequest } from '../dist/popup/design-intent.js';
-
-test('chat routes direct style requests and keeps questions in conversation', () => {
-  const request = 'well lets chck it, change the green button that say "code" to have red background';
-  assert.equal(designRequest(request), request);
-  assert.equal(designRequest('/style hide this'), 'hide this');
-  assert.equal(designRequest('Make the Code button red'), 'Make the Code button red');
-  for (const text of ['How do I make the button red?', 'Explain how to change the background',
-    'What is the Code button?', 'Summarize this site', 'Write CSS to change the button color']) {
-    assert.equal(designRequest(text), undefined);
-  }
-});
-
 test('named buttons compile to constrained label targets', () => {
   const named = { ...rule, selector: 'button:code' };
   assert.match(compileDesign([named]).css, /data-quill-button="code"/);

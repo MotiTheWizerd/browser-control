@@ -120,7 +120,7 @@ export async function sourceContext(signal: AbortSignal) {
     const page = results[0]?.result;
     if (!page) throw new ChatError('No readable page text. Wait for the page to load or uncheck Include page.');
     return {
-      postId: 'page', topic: page.site, images: undefined, kind: 'page' as const,
+      page: { tabId, url, documentId: results[0].documentId }, postId: 'page', topic: page.site, images: undefined, kind: 'page' as const,
       note: page.site + (page.shortened ? ' · shortened' : ' · page'),
       data: JSON.stringify(page),
     };
@@ -152,7 +152,7 @@ export async function sourceContext(signal: AbortSignal) {
     + (photos.found > photos.loaded.length ? ' of ' + photos.found : '')
     + (photos.found === 1 ? ' post image' : ' post images') : '';
   return {
-    kind: 'reddit' as const, postId: post.id, topic: post.label, note: note + imageNote, images,
+    page: { tabId, url, documentId: results[0].documentId }, kind: 'reddit' as const, postId: post.id, topic: post.label, note: note + imageNote, images,
     data: JSON.stringify({ subreddit: post.label, ...thread, postImages }),
   };
 }

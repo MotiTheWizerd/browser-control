@@ -108,13 +108,20 @@ regions. It does not capture screenshots, embedded frames or video.
 
 ### Customize a website
 
-Ask in chat, for example "Change the green button that says ‘Code’ to
-have a red background." Direct English styling requests open a preview
-when page sharing is enabled. Use `/style` before the request to force
-this route. With sharing off, review the prefilled request and click
-**Preview changes** to share element information. This route uses the
-design model request without web search or prior chat messages. Named
-buttons match normalized text, including all buttons with the same label.
+With **Include page** enabled, ask in chat to change the green Code
+button beside Add file to red. The model can call `inspect_dom` and
+`edit_dom` during a conversation, including on follow-ups. Inspection
+shares matching visible labels, nearby text, element classes, roles and
+computed styles. Edits target individual inspected elements and can
+change inline styles or replace plain leaf text. Results go back to the
+model. These tools require a model that supports function calling.
+
+Review changes directly on the page. Choose **Undo** to discard the
+live preview or **Save for site** to persist it locally. Closing chat
+discards a pending preview. **Customize → Remove saved chat edits**
+removes persisted DOM edits. Saved edits use element paths and may stop
+matching after layout changes. The separate Customize editor saves its
+own CSS rules.
 
 Alternatively, click **Customize** in the source bar and describe a visual change, such as
 “Hide the sidebar and make paragraphs 19px.” Choose **Preview changes**.

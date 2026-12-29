@@ -116,3 +116,6 @@ footer button:enabled { background: var(--accent); color: Canvas; }
 #design-remove { color: light-dark(#a5232b, #ff9c99); }
 #source:has(#include[hidden]) #customize { display: none; }
 #designer .row button { font-size: 22px; }
+#dom-preview:not([hidden]) { display:flex; align-items:center; gap:6px; padding:8px; font-size:13px; background:var(--line); }
+#dom-preview span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#dom-preview button { border:0; border-radius:6px; padding:5px 8px; color:Canvas; background:var(--accent); }
