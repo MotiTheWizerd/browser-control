@@ -1,7 +1,7 @@
 import { ChatError, streamReply, type Message, type Selection } from './chat-api.js';
 import type { Provider } from './models.js';
 import { readImages, thumbnails, type Attachment } from './images.js';
-import { docked, resetSource, shareThread, sharesThread, sourceContext, sourceTab, updateSourceControls } from './source.js';
+import { docked, resetSource, shareThread, sharesThread, sourceContext, sourceWindow, updateSourceControls } from './source.js';
 import { popOut, receiveChat } from './popout.js';
 import { renderReply } from './markdown.js';
 import { hasCredential, readCredential } from './credentials.js';
@@ -239,7 +239,7 @@ async function submit() {
     reply = addMessage({ role: 'assistant', content: '' });
     scrollToLatest();
     try {
-      for await (const text of streamReply(selection, key, [...history, question], controller.signal, context?.data, search)) {
+      for await (const text of streamReply(selection, key, [...history, question], controller.signal, context?.data, search, context?.kind)) {
         content += text;
         schedule();
       }
@@ -298,9 +298,9 @@ document.body.classList.toggle('docked', docked);
 popout.addEventListener('click', async () => {
   popout.disabled = true;
   try {
-    const tabId = await sourceTab();
-    if (!tabId) throw new Error('No active tab');
-    await popOut(tabId, {
+    const windowId = await sourceWindow;
+    if (!windowId) throw new Error('No browser window');
+    await popOut(windowId, {
       chat: conversations[selection.provider], selection, draft: input.value, images,
       shareThread: sharesThread(),
     });

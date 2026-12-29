@@ -47,7 +47,7 @@
     <aside id="source" hidden>
       <span id="site"></span>
       <label id="include" hidden title="Send the post and loaded comment text with each message">
-        <input id="use-thread" type="checkbox" checked> Include thread
+        <input id="use-thread" type="checkbox" checked> <span id="include-label">Include thread</span>
       </label>
       <label id="include-images" hidden title="Include up to four images from the main post in this message">
         <input id="use-images" type="checkbox"> Post images
@@ -112,7 +112,7 @@
           <button type="button" id="history-close" aria-label="Close history">×</button>
         </div>
         <div class="history-tools">
-          <input id="history-search" type="search" placeholder="Find a chat…" aria-label="Filter by title, model or subreddit" autocomplete="off">
+          <input id="history-search" type="search" placeholder="Find a chat…" aria-label="Filter by title, model or site" autocomplete="off">
           <button type="button" id="new-chat">+ New chat</button>
         </div>
         <div id="history-list" aria-label="Saved chats"></div>

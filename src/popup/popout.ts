@@ -12,7 +12,7 @@ export interface Handoff {
 
 // The panel and the floating window share an origin, so the open chat moves
 // between them in memory, including drafts and images that are not saved.
-export async function popOut(tabId: number, handoff: Handoff) {
+export async function popOut(windowId: number, handoff: Handoff) {
   const token = crypto.randomUUID();
   const channel = new BroadcastChannel('popout-' + token);
   try {
@@ -25,7 +25,7 @@ export async function popOut(tabId: number, handoff: Handoff) {
     });
     const url = new URL(chrome.runtime.getURL('popup.html'));
     url.searchParams.set('from', token);
-    url.hash = String(tabId);
+    url.hash = String(windowId);
     await Promise.all([moved, chrome.windows.create({
       type: 'popup', url: url.href, width: 380, height: 460, focused: true,
     })]);

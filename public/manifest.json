@@ -1,18 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Writing Assistant",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "activeTab", "scripting", "sidePanel"],
   "host_permissions": [
-    "https://api.openai.com/*",
-    "https://api.anthropic.com/*",
-    "https://www.reddit.com/*",
-    "https://reddit.com/*",
-    "https://old.reddit.com/*",
-    "https://i.redd.it/*",
-    "https://preview.redd.it/*",
-    "https://external-preview.redd.it/*"
+    "http://*/*",
+    "https://*/*"
   ],
   "action": {
     "default_title": "Open chat in the side panel"

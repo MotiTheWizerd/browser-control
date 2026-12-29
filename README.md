@@ -47,7 +47,7 @@ data policies and API charges apply.
 ### History and resume
 
 Use the clock icon in the header to open **Chat history**. Filter by
-opening words, model, provider or subreddit. Select a chat to restore its
+opening words, model, provider or site. Select a chat to restore its
 messages, provider and most recent model in this window. Opening history
 and resuming a chat use no model requests. Choose **+ New chat** for a
 blank conversation. The trash button deletes one saved chat and its images
@@ -57,7 +57,7 @@ Starting with 0.9.0, completed exchanges are automatically saved to this
 Chrome profile in IndexedDB. Chat history includes sent messages, images,
 source labels and citations. It is stored locally without additional
 encryption. API credentials are stored separately. Unsent drafts,
-interrupted replies and raw Reddit snapshots are excluded. History stays
+interrupted replies and raw page snapshots are excluded. History stays
 local across restarts and updates with the same extension ID. Uninstalling
 or clearing extension data removes it. Earlier versions kept no archive
 to import.
@@ -75,7 +75,7 @@ applies to new messages in all windows.
 - **Auto** (default) lets the selected model decide when to search.
 - **On** requires a provider-confirmed search. If the provider returns
   an answer without searching, the extension restores your draft.
-- **Off** sends no web search tool. Reddit thread sharing has its own controls.
+- **Off** sends no web search tool. Page sharing has its own controls.
 
 Try asking “Search the web for the latest stable Chrome release and cite
 the official announcement.” The status above the reply reflects provider
@@ -86,6 +86,25 @@ The provider may send queries to a search service and bill search fees
 in addition to tokens. Each request allows up to three search tool calls.
 Availability depends on the model and account. Searching the public web
 does not give the agent control of your browser or access to private tabs.
+
+### Follow the active page
+
+Both the side panel and the pop-out follow the active tab in the browser
+window where you opened the chat. Switching tabs or navigating keeps your
+messages and draft. The extension requests HTTP and HTTPS site access for
+this feature. Reload the extension after updating and allow access in your
+browser. Internal browser pages and restricted sites may be unavailable.
+
+**Include page** starts checked in a new chat. Each time you send, the
+extension reads the current page and sends the hostname, title and up to
+24,000 characters of rendered text to your selected provider. This can
+include private information on signed-in pages. Uncheck it before asking
+about something else. That choice follows you across sites, including
+Reddit posts, until you enable sharing again or start a new chat.
+
+Navigation alone sends nothing. **Summarize** turns sharing on and drafts
+a question. The general reader skips standard form fields and editable
+regions. It does not capture screenshots, embedded frames or video.
 
 ### Reddit
 
@@ -102,13 +121,6 @@ the model. Expand more replies on Reddit and send again to refresh.
 Long threads are shortened to 10,000 characters of post text and up to
 150 comments with a combined 24,000 characters. Uncheck **Include thread**
 to skip the snapshot. Earlier chat replies remain in the conversation.
-Switching to another post switches
-the source and includes it unless you unchecked **Include thread**. A floating
-window stays with the tab it was opened for.
-
-The extension can read Reddit tabs, and does so only when you send with
-**Include thread** checked. Other sites show their hostname if you activated
-the extension there, or **Page not shared**. Their contents stay out of chat.
 
 ### Ask about Reddit post images
 
