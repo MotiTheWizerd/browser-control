@@ -40,8 +40,9 @@ output { flex-shrink: 0; font-size: 13px; }
   #source:not([hidden]) { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
   #summarize { grid-area: 1 / 2; justify-self: end; }
   #include-images { justify-self: end; }
+  #customize { grid-area: 2 / 2; }
 }
-#summarize { color: var(--accent); font-weight: 600; border: 0; border-radius: 6px; padding: 4px 6px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+#customize, #summarize { color: var(--accent); font-weight: 600; border: 0; border-radius: 6px; padding: 4px 6px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
 #summarize:disabled { opacity: .5; }
 .context-note { display: block; color: var(--accent); font-size: 13px; margin-bottom: 4px; }
 button { font: inherit; }
@@ -104,3 +105,14 @@ footer button:enabled { background: var(--accent); color: Canvas; }
 .sent-images img { max-width: 100%; max-height: 140px; border-radius: 6px; object-fit: contain; }
 .sent-images:has(img + img) img { max-width: calc(50% - 3px); max-height: 90px; }
 .sent-images.with-caption { margin-bottom: 6px; }
+
+#design-form { gap: 12px; overflow-wrap: anywhere; }
+#design-request { padding: 10px; border: 1px solid var(--line); border-radius: 10px; resize: vertical; }
+#design-request:focus { border-color: var(--accent); }
+#design-preview, #design-save { background: var(--accent); color: Canvas; padding: 9px; font-weight: 600; }
+#designer button:disabled { opacity: .5; }
+#design-status { font-size: 14px; }
+#design-rules { white-space: pre-wrap; font-size: 12px; margin: 0; }
+#design-remove { color: light-dark(#a5232b, #ff9c99); }
+#source:has(#include[hidden]) #customize { display: none; }
+#designer .row button { font-size: 22px; }

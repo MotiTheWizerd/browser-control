@@ -106,6 +106,28 @@ Navigation alone sends nothing. **Summarize** turns sharing on and drafts
 a question. The general reader skips standard form fields and editable
 regions. It does not capture screenshots, embedded frames or video.
 
+### Customize a website
+
+Click **Customize** in the source bar and describe a visual change, such as
+“Hide the sidebar and make paragraphs 19px.” Choose **Preview changes**.
+Review the page and the proposed rules. You can request refinements,
+discard the preview, or choose **Save for this site**. Closing the editor
+discards an unsaved preview. **Remove saved changes** restores the site.
+
+Rules are local to this browser profile and apply on all paths of the
+exact hostname, across HTTP and HTTPS, even when chat is closed. Separate
+subdomains have separate designs. Reload tabs open during an extension
+update. Changes to the site's markup may break a saved design.
+
+Preview is a separate model request, independent of Include page and Web
+search. It sends the hostname, a sample of element names, IDs and classes,
+current customization rules and the request. IDs and classes may contain
+site-specific identifiers. Applying a saved style needs no model call.
+
+The extension accepts a limited set of colors, typography, spacing, sizing,
+alignment and hiding rules on simple selectors. It runs no model-generated
+scripts. Embedded frames and shadow DOM are outside the scope of the editor.
+
 ### Reddit
 
 Open a Reddit post with the chat open. The side panel follows the active tab

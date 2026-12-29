@@ -1,3 +1,4 @@
+import { setupDesigner } from './designer.js';
 import { ChatError, streamReply, type Message, type Selection } from './chat-api.js';
 import type { Provider } from './models.js';
 import { readImages, thumbnails, type Attachment } from './images.js';
@@ -365,3 +366,5 @@ stop.addEventListener('click', () => pending?.abort());
 window.addEventListener('pagehide', () => pending?.abort());
 chrome.storage.local.onChanged.addListener(syncSelection);
 void syncSelection();
+
+setupDesigner(() => selection);

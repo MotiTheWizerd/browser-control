@@ -52,6 +52,7 @@
       <label id="include-images" hidden title="Include up to four images from the main post in this message">
         <input id="use-images" type="checkbox"> Post images
       </label>
+      <button id="customize" type="button">Customize</button>
       <button id="summarize" hidden type="button" title="Draft a summary request">Summarize</button>
     </aside>
     </div>
@@ -128,6 +129,21 @@
           </div>
         </template>
       </div>
+    </dialog>
+    <dialog id="designer" aria-labelledby="design-title">
+      <form id="design-form">
+        <div class="row"><h1 id="design-title">Customize site</h1><button type="button" id="design-close" aria-label="Close">×</button></div>
+        <strong id="design-host"></strong>
+        <label for="design-request">What would you change?</label>
+        <textarea required maxlength="2000" rows="4" id="design-request" placeholder="Hide the sidebar and make article text larger…"></textarea>
+        <small>Preview sends your request, site name, element names, IDs, classes and current styles to your model.</small>
+        <button id="design-preview">Preview changes</button>
+        <div role="status" id="design-status"></div>
+        <pre id="design-rules"></pre>
+        <button type="button" id="design-save" hidden>Save for this site</button>
+        <button type="button" id="design-cancel" hidden>Discard preview</button>
+        <button type="button" id="design-remove" hidden>Remove saved changes</button>
+      </form>
     </dialog>
   </body>
 </html>
