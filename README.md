@@ -114,6 +114,7 @@ incur additional costs.
 | Interact | “Fill the search field with TypeScript, then press Enter.” |
 | See | “Take a screenshot of this viewport and tell me what is clipped.” |
 | Edit | “Make the green Code button next to Add file red.” |
+| Rename | “Rename the sidebar button from ChatGPT to GeePee, save it, refresh and verify it.” |
 | Keep changes | “Save those changes for this site.” |
 | Revert | “Undo the preview” or “Remove all saved changes for this site.” |
 
@@ -179,6 +180,20 @@ Changes saved locally for the exact hostname apply across paths,
 including after restarting the browser. Markup changes can break saved
 element paths. Resetting a site clears both chat edits and older styles
 saved in the former customization editor.
+
+For a nested control label, the agent can call `replace_text` with a
+fresh inspection ID, the exact original text and a replacement. The
+extension changes one visible text node, preserves icons and event
+handlers, and updates matching accessibility labels and titles.
+Unsaved previews survive in-page redraws. Ask the agent to save the
+change before refreshing. After a reload, it can inspect the new label
+again to verify persistence.
+
+Matching uses a control identifier, enclosing region or structural path
+on the same hostname. A missing or ambiguous match leaves the page
+unchanged. Labels drawn as images or split across multiple text nodes
+are unsupported. A local rename only changes the view in this browser
+profile.
 
 ### Reddit
 

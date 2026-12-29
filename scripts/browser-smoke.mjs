@@ -1,6 +1,7 @@
 // Exercise the actual extension in an isolated Chromium profile. The website
 // fixtures and the provider's tool calls are scripted. No API key is needed.
 import assert from 'node:assert/strict';
+import { labelsFixture, testLabels } from './labels-smoke.mjs';
 import { testControls } from './controls-smoke.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -106,7 +107,7 @@ try {
   await until(() => tab.evaluate('document.title==="Demo"'), 'first page');
   await worker.evaluate("chrome.tabs.create({url:'about:blank'})");
   const second = await attach('about:blank');
-  await second.intercept(() => ['text/html','<title>Second tab</title><p>Unrelated page text</p>']);
+  await second.intercept(() => ['text/html', labelsFixture]);
   await second.send('Page.navigate', { url: 'https://chatgpt.com/' });
 
   // An extension page provides the user gesture required to open the side panel.
@@ -133,6 +134,8 @@ try {
     assert.equal(await evaluate('document.querySelector("#error").textContent'), '');
     assert.equal(calls.length, 0);
   }
+  await testLabels({ calls, tab: second, send, done, until, evaluate });
+
   calls.push(message => {
     assert.equal(message.content, 'Can you move to Reddit?');
     return ['navigate', { url: 'reddit.com', mode: 'reuse' }];

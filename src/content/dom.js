@@ -1,3 +1,4 @@
+import { Labels, makeLabel } from './labels.ts';
 import { safe } from './targets.ts';
 import { Controller } from './actions.ts';
 
@@ -5,6 +6,7 @@ import { Controller } from './actions.ts';
 (() => {
   if (globalThis.quillDomReady) return;
   globalThis.quillDomReady = true;
+  const labels = new Labels();
   let saved = [], pending = [], undo = [], owner, revision = 0;
   const skip = 'script,style,template,noscript,textarea,input,select,iframe,[contenteditable],[role=textbox],[hidden],[aria-hidden=true]';
   const clean = text => text.replace(/\s+/g, ' ').trim().slice(0, 90);
@@ -82,29 +84,41 @@ import { Controller } from './actions.ts';
     const set = el.style.getPropertyValue(property);
     return () => { if (el.style.getPropertyValue(property) === set) el.style.setProperty(property, old, priority); };
   }
+  function merged() {
+    const edits = new Map();
+    for (const e of [...saved, ...pending]) {
+      const key = e.scope ? ['label', e.scope, e.label] : [e.property, e.path];
+      edits.set(JSON.stringify(key), e);
+    }
+    return Array.from(edits.values());
+  }
   const observer = new MutationObserver(() => {
-    if (saved.some(e => e.node ? !e.node.isConnected : eligible(document.querySelector(e.path))
-      && (!e.label || title(document.querySelector(e.path)) === e.label))) restore();
+    if (saved.some(e => !e.scope && (e.node ? !e.node.isConnected : eligible(document.querySelector(e.path))
+      && (!e.label || title(document.querySelector(e.path)) === e.label)))) restore();
   });
   function restore() {
     observer.disconnect();
+    labels.reset();
     for (const revert of undo.reverse()) revert();
     undo = [];
-    const edits = [...saved, ...pending];
+    const edits = merged().filter(e => !e.scope);
     for (const edit of edits) {
       const el = document.querySelector(edit.path);
       edit.node = eligible(el) && el.localName === edit.tag && (!edit.label || title(el) === edit.label) ? el : null;
     }
     for (const edit of edits) if (edit.node) undo.push(apply(edit, edit.node));
-    if (saved.length && !pending.length) observer.observe(document, { childList: true, subtree: true });
+    labels.reset(merged().filter(e => e.scope));
+    if (edits.length && !pending.length) observer.observe(document, { childList: true, subtree: true });
   }
   async function refresh() {
     const request = ++revision;
     const data = await chrome.runtime.sendMessage({ type: 'dom.read' }).catch(() => undefined);
     if (request !== revision || !Array.isArray(data)) return;
+    const changed = saved.length || data.length || undo.length;
     saved = data;
-    if (!pending.length && (saved.length || undo.length)) restore();
+    if (!pending.length && changed) restore();
   }
+  window.addEventListener('pageshow', event => { if (event.persisted) void refresh(); });
   chrome.runtime.onMessage.addListener(message => { if (message.type === 'dom.refresh') void refresh(); });
   chrome.runtime.onConnect.addListener(port => {
     if (port.name !== 'dom') return;
@@ -117,6 +131,18 @@ import { Controller } from './actions.ts';
       const run = { url, signal: task.signal };
       try {
         if (url !== location.href) throw Error('Page changed.');
+        // A storage change arrives asynchronously. Commit the same snapshot
+        // in this document before releasing the preview port, so disconnect
+        // cannot briefly restore an older version of the page.
+        if (name === 'commit_preview') {
+          if (owner !== port || !pending.length) throw Error('The preview has ended. Check saved site edits.');
+          revision++;
+          saved = merged();
+          pending = [];
+          owner = undefined;
+          restore();
+          return port.postMessage({ requestId, output: { saved: saved.length } });
+        }
         if (name === 'inspect_dom') return port.postMessage({ requestId, output: inspect(args.query, controller.targets) });
         if (name === 'inspect_page') return port.postMessage({ requestId, output: controller.targets.inspect(args) });
         if (name === 'verify' || name === 'wait_for') {
@@ -129,12 +155,16 @@ import { Controller } from './actions.ts';
           if (!task.signal.aborted) port.postMessage({ requestId, ...result });
           return;
         }
-        if (name !== 'edit_dom') throw Error('Unknown action.');
+        if (name !== 'edit_dom' && name !== 'replace_text') throw Error('Unknown action.');
         if (owner && owner !== port) throw Error('Another preview is active.');
-        const changes = args.changes.map(({ id, property, value }) => {
+        const requested = name === 'replace_text' ? [{ id: args.id, property: 'text', value: args.to }] : args.changes;
+        const changes = requested.map(({ id, property, value }) => {
           const el = controller.targets.resolve(id, true);
           if (!eligible(el)) throw Error('Inspect the target again.');
-          if (property === 'text' && el.childElementCount) throw Error('Choose a leaf text node.');
+          if (property === 'text' && (name === 'replace_text' || el.childElementCount || (value.trim() && title(el)))) {
+            const expected = args.from ?? (el.childElementCount ? title(el) : el.textContent.trim());
+            return makeLabel(el, expected, value, path, merged());
+          }
           const original = [...saved, ...pending].find(e => e.node === el);
           return { node: el, path: path(el), tag: el.localName, property, value,
             label: original?.label ?? (el.matches('button,summary,a,[role=button]') || property === 'text' ? title(el) : '') };
@@ -143,15 +173,23 @@ import { Controller } from './actions.ts';
         owner = port;
         observer.disconnect();
         for (const edit of changes) {
-          undo.push(apply(edit, edit.node));
+          if (!edit.scope) undo.push(apply(edit, edit.node));
           pending.push(edit);
         }
-        const edits = [...saved, ...pending].filter((e,i,all) =>
-          !all.slice(i+1).some(other => other.path === e.path && other.property === e.property))
-          .map(({ node, ...edit }) => edit);
-        const output = changes.map(({ node, property }) => ({ applied: true, tag: node.localName, property,
-          actual: property === 'text' ? title(node) : getComputedStyle(node).getPropertyValue(property) }));
-        port.postMessage({ requestId, edits, output });
+        const rules = merged();
+        if (changes.some(e => e.scope)) labels.reset(rules.filter(e => e.scope));
+        const edits = rules.map(({ node, ...edit }) => edit);
+        const output = changes.map(edit => {
+          const { node, property, scope } = edit;
+          if (scope) {
+            const observed = node && controller.targets.describe(node);
+            const actual = labels.read(edit);
+            return { applied: actual === edit.value, preview: true, actual, observed };
+          }
+          return { applied: true, tag: node.localName, property,
+            actual: property === 'text' ? title(node) : getComputedStyle(node).getPropertyValue(property) };
+        });
+        port.postMessage({ requestId, edits, output: name === 'replace_text' ? output[0] : output });
       } catch (err) {
         if (!task.signal.aborted) port.postMessage({ requestId, error: err.message });
       } finally { active.delete(requestId); }

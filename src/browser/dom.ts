@@ -91,7 +91,9 @@ export function registerDom(registry: Registry, ctx: BrowserContext) {
   const id = text(40);
   registry.add('inspect_dom', 'Find visible elements, controls and ordinary input fields by short label, tag, class or ID substring. Empty query lists landmarks. Returns live node IDs and styles.',
     { query: text(200) }, args => act('inspect_dom', args));
-  registry.add('edit_dom', 'Change inspected nodes in a live reversible preview. Supported: background-color/color/border-color (#rrggbb), display (none), font-size/width/max-width/padding/gap/border-radius (px), font-weight (100-900), text-align, margin-inline (auto), text (replace plain leaf text). One entry per property.',
+  registry.add('replace_text', 'Rename one exact visible label on an inspected control or text element, including nested text. Preserves icons and updates accessible labels. Returns a live preview and a fresh handle. Use site_edits save to persist for this host and verify after reload when requested.',
+    { id, from: text(500), to: text(500) }, args => act('replace_text', args));
+  registry.add('edit_dom', 'Change inspected nodes in a live reversible preview. Supported: background-color/color/border-color (#rrggbb), display (none), font-size/width/max-width/padding/gap/border-radius (px), font-weight (100-900), text-align, margin-inline (auto), text (for nested labels prefer replace_text). One entry per property.',
     { changes: list(record({ id, property: text(32), value: text(500) }), 40) }, async args => {
       for (const { property, value } of args.changes) {
         if (property !== 'text') compileDesign([{ selector: 'body', property, value }]);
@@ -149,7 +151,10 @@ export function registerDom(registry: Registry, ctx: BrowserContext) {
         await chrome.storage.local.remove([key, legacy]);
       } else {
         if (!session?.edits) throw Error('No active preview on this page. Use status to check saved edits.');
-        if (action === 'save') await chrome.storage.local.set({ [key]: session.edits });
+        if (action === 'save') {
+          await chrome.storage.local.set({ [key]: session.edits });
+          await request(session, page, ctx.signal, 'commit_preview', {});
+        }
       }
       release(page.documentId);
       return { host, action, completed: true };

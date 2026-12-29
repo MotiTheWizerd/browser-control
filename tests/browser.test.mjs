@@ -134,11 +134,12 @@ test('both providers expose semantic tools with strict target schemas', async ()
   const { agent } = await setup();
   for (const claude of [false, true]) {
     const tools = agent.registry.definitions(claude);
-    for (const name of ['inspect_page', 'act', 'wait_for', 'verify']) {
+    for (const name of ['inspect_page', 'act', 'wait_for', 'verify', 'replace_text']) {
       const tool = tools.find(t => t.name === name);
       const schema = claude ? tool.input_schema : tool.parameters;
       assert.equal(schema.additionalProperties, false);
-      if (name !== 'inspect_page') assert.equal(schema.properties.target.anyOf.length, 3);
+      if (name === 'replace_text') assert.deepEqual(schema.required, ['id', 'from', 'to']);
+      else if (name !== 'inspect_page') assert.equal(schema.properties.target.anyOf.length, 3);
     }
   }
   await assert.rejects(agent.call('act', { action: 'click', target: { x: 5, y: 5 }, value: '' }), /handle/);
@@ -159,4 +160,13 @@ test('wait_for requires a completed navigation and invalidates the old document'
   setTimeout(() => { tabs[1].status = 'complete'; tabs[1].url = 'https://www.reddit.com/next'; }, 40);
   assert.equal((await wait).verified, true);
   assert.equal((await agent.call('read_page', { mode: 'auto' })).text, 'example2');
+});
+
+test('label replacement requires an inspected ID and a bounded literal pair', async () => {
+  const { agent } = await setup();
+  for (const args of [
+    { id: 'handle', to: 'GeePee' },
+    { id: 'handle', from: 'ChatGPT', to: 'GeePee', selector: '*' },
+    { id: 'handle', from: 'ChatGPT', to: 'x'.repeat(501) },
+  ]) await assert.rejects(agent.call('replace_text', args), /Invalid tool arguments|Expected text/);
 });

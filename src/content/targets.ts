@@ -51,9 +51,16 @@ function roleOf(el: HTMLElement) {
 
 function contextFor(el: HTMLElement) {
   const parent = el.parentElement;
-  const scope = parent?.closest(landmarks);
-  const group = scope && compact([scope.getAttribute('role') || scope.localName, computeAccessibleName(scope),
-    scope.querySelector(':scope > legend,:scope > h1,:scope > h2,:scope > h3')?.textContent].filter(Boolean).join(' '));
+  // Retain the enclosing navigation region even when a header or toolbar
+  // sits between a control and its sidebar.
+  const groups: string[] = [];
+  let scope = parent?.closest(landmarks);
+  while (scope && groups.length < 3) {
+    const label = computeAccessibleName(scope) || scope.querySelector(':scope > legend,:scope > h1,:scope > h2,:scope > h3')?.textContent;
+    groups.push(compact([scope.getAttribute('role') || scope.localName, label].filter(Boolean).join(' '), 52));
+    scope = scope.parentElement?.closest(landmarks);
+  }
+  const group = groups.reverse().join(' / ');
   const around = [el.previousElementSibling, el.nextElementSibling].map(sibling =>
     sibling && (sibling.getAttribute('aria-label') || plainText(sibling))).filter(Boolean);
   return compact([group, ...around, parent && parent !== document.body && plainText(parent)].filter(Boolean).join(' · '), 260);
