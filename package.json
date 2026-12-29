@@ -1,0 +1,19 @@
+{
+  "name": "chrome-assistant",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "node scripts/prepare.mjs && tsc",
+    "test": "npm run build && node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "idb": "^8.0.4",
+    "markdown-it": "^15.2.2"
+  }
+}

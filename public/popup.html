@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Writing Assistant</title>
+    <link rel="stylesheet" href="popup.css">
+    <link rel="stylesheet" href="markdown.css">
+    <link rel="stylesheet" href="history.css">
+    <script type="module" src="popup/index.js"></script>
+  </head>
+  <body>
+    <div class="top">
+    <header>
+      <button id="history" type="button" title="Chat history" aria-label="Chat history" aria-haspopup="dialog">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 4v6h6M3 10a9 9 0 1 1 1.1 7M12 7v5l3 2"/>
+        </svg>
+      </button>
+      <div class="identity"><strong>Writing Assistant</strong><div id="current"></div></div>
+      <label class="web" title="Web search can add API charges. Auto lets the model decide. On requires a search.">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/>
+        </svg>
+        Web
+        <select id="web" aria-label="Web search">
+          <option value="off">Off</option>
+          <option value="auto" selected>Auto</option>
+          <option value="on">On</option>
+        </select>
+      </label>
+      <output>Checking…</output>
+      <button id="settings" aria-label="Settings" title="Settings">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M10 2h4l.6 2.5 2 .9 2.2-1.3 2 2-1.2 2.3.9 2 2 .4v3l-2 .5-.9 2 1.2 2.2-2 2-2.2-1.2-2 .8L14 22h-4l-.6-2-2-.8-2.2 1.2-2-2 1.2-2.2-.9-2-2-.5v-3l2-.4.9-2-1.2-2.3 2-2 2.2 1.3 2-.9Z"/>
+        </svg>
+      </button>
+    </header>
+    <aside id="source" hidden>
+      <span id="site"></span>
+      <label id="include" hidden title="Send the post and loaded comment text with each message">
+        <input id="use-thread" type="checkbox" checked> Include thread
+      </label>
+      <label id="include-images" hidden title="Include up to four images from the main post in this message">
+        <input id="use-images" type="checkbox"> Post images
+      </label>
+      <button id="summarize" hidden type="button" title="Draft a summary request">Summarize</button>
+    </aside>
+    </div>
+    <main>
+      <section id="welcome">
+        <svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 18 3 21V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4Z M8 9h8 M8 13h5"/>
+        </svg>
+        <h1>New chat</h1>
+        <p id="hint">Choose a model and add your API key in Settings.</p>
+        <button id="shortcut" hidden>Choose an available shortcut in Chrome</button>
+      </section>
+      <div id="thread" role="log" aria-label="Conversation"></div>
+      <div id="error" role="alert" hidden></div>
+    </main>
+    <footer>
+      <div id="attachments" aria-label="Attached images" role="group" hidden></div>
+      <input id="files" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+      <button id="attach" type="button" aria-label="Attach images" title="Attach images or paste a screenshot (Ctrl+V)">
+        <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m20.5 11.5-8.8 8.8a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.4-8.4"/>
+        </svg>
+      </button>
+      <textarea aria-label="Message" placeholder="Write a message…" rows="2" autofocus></textarea>
+      <button id="send" disabled aria-label="Send" title="Send (Enter)">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 20V4m-7 7 7-7 7 7"/>
+        </svg>
+      </button>
+      <button id="stop" hidden aria-label="Stop reply" title="Stop reply">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>
+        </svg>
+      </button>
+    </footer>
+    <dialog id="settings-dialog" aria-labelledby="title">
+      <form autocomplete="off">
+        <div class="row"><h1 id="title">Settings</h1><button id="close" type="button" aria-label="Close">×</button></div>
+        <label for="provider">Provider</label>
+        <select id="provider">
+          <option value="openai">OpenAI · GPT / Codex</option>
+          <option value="anthropic">Anthropic · Claude</option>
+        </select>
+        <div class="row"><label for="key">API key</label><button type="button" id="forget" hidden>Forget key</button></div>
+        <input id="key" type="password" autocomplete="off" spellcheck="false">
+        <small>Keys are encrypted in this Chrome profile and stay saved across updates.</small>
+        <div class="row"><label for="model">Model</label><button type="button" id="load">Load account models</button></div>
+        <input type="search" id="search" placeholder="Search models…" aria-label="Search models">
+        <select id="model" required></select>
+        <small id="notice" role="status"></small>
+        <button id="save">Save settings</button>
+      </form>
+    </dialog>
+    <dialog id="history-dialog" aria-labelledby="history-title">
+      <div class="history-shell">
+        <div class="row">
+          <h1 id="history-title">Chat history</h1>
+          <button type="button" id="history-close" aria-label="Close history">×</button>
+        </div>
+        <div class="history-tools">
+          <input id="history-search" type="search" placeholder="Find a chat…" aria-label="Filter by title, model or subreddit" autocomplete="off">
+          <button type="button" id="new-chat">+ New chat</button>
+        </div>
+        <div id="history-list" aria-label="Saved chats"></div>
+        <small id="history-status" role="status"></small>
+        <template id="history-item">
+          <div class="history-row">
+            <button type="button" class="resume"><strong></strong><span></span><small></small></button>
+            <button type="button" class="delete" title="Delete chat">
+              <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/>
+              </svg>
+            </button>
+          </div>
+        </template>
+      </div>
+    </dialog>
+  </body>
+</html>

@@ -1,0 +1,47 @@
+#history {
+  color: var(--accent);
+  background: transparent;
+  border: none;
+  padding: 5px;
+  border-radius: 8px;
+}
+#history:hover { background: var(--line); }
+@media (max-width: 405px) {
+  header { gap: 5px; padding-inline: 7px; }
+  .web svg { display: none; }
+}
+@media (max-width: 350px) {
+  .identity strong { font-size: 14px; }
+}
+.history-shell {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: 12px;
+  max-width: 42rem;
+  height: 100%;
+  margin-inline: auto;
+  padding: 14px;
+}
+.history-shell h1 { margin: 0; font-size: 20px; }
+#history-close { font-size: 24px; line-height: 1; }
+.history-tools, .history-row { display: flex; align-items: center; gap: 8px; }
+.history-tools input { min-width: 0; font-size: 15px; }
+#new-chat {
+  flex: none;
+  background: var(--accent);
+  color: Canvas;
+  font-weight: 600;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+#history-list { overflow-y: auto; }
+.history-row { border-bottom: 1px solid var(--line); padding-block: 4px; }
+.history-row .resume { flex: 1; min-width: 0; text-align: start; color: CanvasText; padding: 10px 8px; }
+.resume[aria-current] { background: color-mix(in srgb, var(--accent) 10%, Canvas); }
+.resume :is(strong, span, small) { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.resume strong { font-size: 15px; font-weight: 600; }
+.resume span { color: var(--accent); font-size: 13px; }
+.resume small { margin-top: 4px; font-size: 12px; opacity: .72; }
+.history-row .delete { color: light-dark(#b12239, #ff9d9d); padding: 8px; }
+#history-status { font-size: 13px; }

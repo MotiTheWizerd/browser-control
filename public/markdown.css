@@ -1,0 +1,52 @@
+/* Assistant prose only. Keep the user's drafts and messages literal. */
+.assistant {
+  --surface: color-mix(in srgb, CanvasText 6%, Canvas);
+  color: light-dark(#252533, #e5e5eb);
+  line-height: 1.6;
+}
+.assistant :is(p, ul, ol, blockquote, pre, table) { margin: .75em 0; }
+.assistant :is(h1, h2, h3, h4, h5, h6) {
+  color: CanvasText;
+  font-weight: 650;
+  line-height: 1.3;
+  margin: 1.3em 0 .45em;
+  letter-spacing: -.015em;
+}
+.assistant h1 { font-size: 1.48em; }
+.assistant h2 { font-size: 1.32em; }
+.assistant h3 { font-size: 1.17em; }
+.assistant :is(h4, h5, h6) { font-size: 1.05em; }
+.assistant strong { font-weight: 650; color: CanvasText; }
+.assistant a { color: var(--accent); text-underline-offset: .16em; }
+.assistant a:hover { text-decoration-thickness: 2px; }
+.assistant :is(ul, ol) { padding-inline-start: 1.45em; }
+.assistant li { padding-inline-start: .2em; }
+.assistant li + li, .assistant li :is(ul, ol) { margin-top: .45em; }
+.assistant li::marker { color: var(--accent); font-weight: 600; }
+.assistant blockquote {
+  border-inline-start: 3px solid var(--accent);
+  background: var(--surface);
+  border-radius: 4px;
+  padding: .5em .85em;
+}
+.assistant code { font: .9em/1.5 ui-monospace, Consolas, monospace; }
+.assistant :not(pre) > code {
+  background: var(--surface);
+  border-radius: 4px;
+  padding: .1em .3em;
+}
+.assistant pre, .assistant table {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.assistant pre { padding: .75em 1em; background: var(--surface); tab-size: 2; }
+.assistant table { display: block; width: fit-content; border-collapse: collapse; font-size: .94em; }
+.assistant th { background: var(--surface); font-weight: 650; }
+.assistant :is(td, th) { padding: .45em .7em; min-width: 5em; vertical-align: top; }
+.assistant tr + tr, .assistant tbody { border-top: 1px solid var(--line); }
+.assistant hr { border: 0; border-top: 1px solid var(--line); margin: 1.2em 0; }
+.assistant > :first-child, .assistant :is(li, blockquote) > :first-child { margin-top: 0; }
+.assistant > :last-child, .assistant :is(li, blockquote) > :last-child { margin-bottom: 0; }
