@@ -149,15 +149,41 @@ export function registerPages(registry: Registry, ctx: BrowserContext) {
       await pause(milliseconds, ctx.signal);
       return { status: (await ctx.check()).status };
     });
-  registry.add('capture_view', 'See a screenshot of the active website for visual tasks. Visible private text may appear. Requires chat approval.', {},
-    async () => {
-      const frame = await target();
-      await ctx.approve('Share a screenshot of ' + new URL(ctx.tab.url!).host + ' with the model? It includes visible private fields.');
-      await ctx.check();
-      const dataUrl = await chrome.tabs.captureVisibleTab(ctx.windowId, { format: 'jpeg', quality: 80 });
-      await ctx.check();
-      await chrome.scripting.executeScript({ target: frame, func: () => true });
-      if (dataUrl.length > 9_000_000) throw Error('Screenshot too large.');
-      return new VisualResult({ captured: 'visible viewport' }, [{ dataUrl, mediaType: 'image/jpeg' }]);
-    });
+  registry.add('capture_view', 'Capture a fresh viewport for visual verification or coordinate targeting. Requires chat approval. Use returned capture ID and CSS pixel coordinates.', {},
+    () => captureView(ctx));
+}
+
+export async function captureView(ctx: BrowserContext, observation?: unknown) {
+  const { tabId, documentId, url } = await ctx.document();
+  const target = { tabId, documentIds: [documentId] };
+  await ctx.approve('Share a screenshot of ' + new URL(url).host + ' with the model? It includes visible private fields.');
+  await ctx.check();
+  const capture = crypto.randomUUID();
+  const [before] = await chrome.scripting.executeScript({ target, args: [capture], func: id => {
+    if (document.visibilityState !== 'visible') return;
+    window.quillCapture = { capture: id, width: innerWidth, height: innerHeight, scrollX, scrollY,
+      ratio: devicePixelRatio, time: performance.now(), url: location.href };
+    return { width: innerWidth, height: innerHeight };
+  } });
+  if (!before?.result) throw Error('Page unavailable for screenshot.');
+  const { width, height } = before.result;
+  await ctx.check();
+  const image = new Image();
+  image.src = await chrome.tabs.captureVisibleTab(ctx.windowId, { format: 'jpeg', quality: 85 });
+  await image.decode();
+  await ctx.check();
+  const [after] = await chrome.scripting.executeScript({ target, args: [capture], func: id => {
+    const frame = window.quillCapture;
+    return frame && frame.capture === id && frame.width === innerWidth && frame.height === innerHeight
+      && frame.ratio === devicePixelRatio && frame.scrollX === scrollX && frame.scrollY === scrollY;
+  } });
+  if (!after?.result) throw Error('The viewport changed. Request another screenshot.');
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext('2d')!.drawImage(image, 0, 0, width, height);
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.84);
+  if (dataUrl.length > 9_000_000 || !dataUrl.startsWith('data:image/jpeg;')) throw Error('Screenshot too large.');
+  return new VisualResult({ capture, width, height, coordinates: 'CSS pixels from top left', observation },
+    [{ dataUrl, mediaType: 'image/jpeg' }]);
 }

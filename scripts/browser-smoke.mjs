@@ -1,6 +1,7 @@
 // Exercise the actual extension in an isolated Chromium profile. The website
 // fixtures and the provider's tool calls are scripted. No API key is needed.
 import assert from 'node:assert/strict';
+import { testControls } from './controls-smoke.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -187,6 +188,7 @@ try {
   }
   assert.equal(await tab.evaluate('document.body.lastElementChild.textContent'), 'Submitted');
   console.log('Decline blocked the click. Approve allowed one click.');
+  await testControls({ calls, tab, send, done, until, evaluate });
 } finally {
   if (browser.pid && browser.exitCode === null) {
     const exited = once(browser, 'exit');

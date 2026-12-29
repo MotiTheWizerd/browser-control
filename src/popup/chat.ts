@@ -97,12 +97,6 @@ function addMessage(message: Message) {
     showReply(node, content, message.search);
     showActions(node, message.actions ?? []);
   } else node.textContent = content;
-  if (message.role === 'user' && message.source) {
-    const note = document.createElement('span');
-    note.className = 'context-note';
-    note.textContent = message.source;
-    node.prepend(note);
-  }
   if (message.role === 'user' && (message.images?.length || message.postImages?.length)) {
     const gallery = document.createElement('div');
     gallery.className = content ? 'sent-images with-caption' : 'sent-images';
@@ -278,7 +272,6 @@ async function submit() {
         schedule();
       });
     controller.signal.throwIfAborted();
-    question.source = host;
     activity.textContent = 'Thinking…';
     input.value = '';
     images = [];

@@ -73,3 +73,16 @@ export interface BrowserAgent {
   registry: Registry;
   call(name: string, args: unknown): Promise<unknown>;
 }
+
+export function oneOf<T extends readonly Field<unknown>[]>(...variants: T): Field<ReturnType<T[number]['parse']>> {
+  return {
+    schema: { anyOf: variants.map(option => option.schema) },
+    parse(input) {
+      for (const option of variants) {
+        try { return option.parse(input) as ReturnType<T[number]['parse']>; }
+        catch { /* Try the next supported shape. */ }
+      }
+      throw Error('Expected a handle, a scoped locator or coordinates from a recent screenshot.');
+    },
+  };
+}

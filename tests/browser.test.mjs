@@ -129,3 +129,34 @@ test('tab metadata strips URL parameters and fragments from browser-generated ti
   assert.equal(result.tabs[0].title, 'www.reddit.com/');
   assert.doesNotMatch(JSON.stringify(result), /challenge|private|token/);
 });
+
+test('both providers expose semantic tools with strict target schemas', async () => {
+  const { agent } = await setup();
+  for (const claude of [false, true]) {
+    const tools = agent.registry.definitions(claude);
+    for (const name of ['inspect_page', 'act', 'wait_for', 'verify']) {
+      const tool = tools.find(t => t.name === name);
+      const schema = claude ? tool.input_schema : tool.parameters;
+      assert.equal(schema.additionalProperties, false);
+      if (name !== 'inspect_page') assert.equal(schema.properties.target.anyOf.length, 3);
+    }
+  }
+  await assert.rejects(agent.call('act', { action: 'click', target: { x: 5, y: 5 }, value: '' }), /handle/);
+  await assert.rejects(agent.call('act', { action: 'fill', target: 'id', value: 'x', approved: true }), /Invalid/);
+  await assert.rejects(agent.call('act', { action: 'eval', target: 'id', value: '' }), /Choose/);
+  await assert.rejects(agent.call('wait_for', { condition: 'enabled', target: 'id', expected: '', timeout_ms: 60000 }), /integer/);
+});
+
+test('wait_for requires a completed navigation and invalidates the old document', async () => {
+  const { agent, tabs } = await setup();
+  tabs[1].status = 'complete';
+  await agent.call('switch_tab', { id: 2 });
+  const target = '';
+  assert.equal((await agent.call('wait_for', { target, condition: 'navigation', expected: '', timeout_ms: 100 })).verified, true);
+  assert.equal((await agent.call('verify', { target, condition: 'url_contains', expected: 'wrong-host' })).verified, false);
+  tabs[1].status = 'loading';
+  const wait = agent.call('wait_for', { target, condition: 'url_contains', expected: '/next', timeout_ms: 1500 });
+  setTimeout(() => { tabs[1].status = 'complete'; tabs[1].url = 'https://www.reddit.com/next'; }, 40);
+  assert.equal((await wait).verified, true);
+  assert.equal((await agent.call('read_page', { mode: 'auto' })).text, 'example2');
+});

@@ -1,6 +1,8 @@
 import { compileDesign, styleKey } from '../shared/styles.js';
 import { BrowserContext, consequentialLink, pause, webUrl, type Target } from './context.js';
-import { choice, list, record, Registry, text } from './registry.js';
+import { captureView } from './pages.js';
+import { conditions, operations, type Condition, type TargetRef } from '../shared/controls.js';
+import { choice, integer, list, oneOf, record, Registry, text } from './registry.js';
 
 type Session = { port: chrome.runtime.Port; edits?: unknown[] };
 type Reply = { requestId: string; edits?: unknown[]; output?: unknown; approval?: string; destination?: string; error?: string };
@@ -32,7 +34,7 @@ function request(session: Session, page: Target, signal: AbortSignal, name: stri
   const { port } = session;
   const requestId = crypto.randomUUID();
   return new Promise<Reply>((resolve, reject) => {
-    const timer = setTimeout(() => { fail(); release(page.documentId); }, 7000);
+    const timer = setTimeout(fail, 14000);
     function clear() {
       clearTimeout(timer);
       signal.removeEventListener('abort', fail);
@@ -41,6 +43,7 @@ function request(session: Session, page: Target, signal: AbortSignal, name: stri
     }
     function fail() {
       clear();
+      try { port.postMessage({ cancel: requestId }); } catch { /* Disconnected document. */ }
       reject(Error('Page action interrupted. Check the page before retrying.'));
     }
     function receive(result: Reply) {
@@ -76,7 +79,7 @@ export function registerDom(registry: Registry, ctx: BrowserContext) {
       await chrome.tabs.update(page.tabId, { url: link.href });
       return ctx.arrive(page.tabId, page.url);
     }
-    if (name === 'click' || name === 'press_key') {
+    if (name === 'act' && 'action' in args && ['click','double_click','press_key','select','toggle','check','uncheck'].includes(String(args.action))) {
       await pause(150, ctx.signal);
       const tab = await chrome.tabs.get(page.tabId);
       if (!tab.active) return { result: result.output, notice: 'Another tab became active. Stop here.' };
@@ -95,15 +98,39 @@ export function registerDom(registry: Registry, ctx: BrowserContext) {
       }
       return act('edit_dom', args);
     });
-  registry.add('click', 'Follow an inspected web link or click an inspected control. The extension requests approval for non-navigation controls.',
-    { id }, args => act('click', args));
-  registry.add('focus_element', 'Scroll an inspected node into view, focus it or hover over it.', { id, action: choice('show','focus','hover') },
-    args => act('focus_element', args));
-  registry.add('fill', 'Replace the contents of an inspected ordinary text field or plain text editor. Does not press Enter. Never enter secrets.',
-    { id, value: text(10000) }, args => act('fill', args));
-  registry.add('select_option', 'Select an option in an inspected dropdown by exact visible label.', { id, label: text(300) }, args => act('select_option', args));
-  registry.add('press_key', 'Dispatch a key to an inspected control. Enter may submit a form and requires approval. Some pages ignore synthetic keys.',
-    { id, key: choice('Enter','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End') }, args => act('press_key', args));
+  const target = oneOf(id, record({ role: text(50), name: text(200), context: text(260), selector: text(180) }),
+    record({ capture: text(40), x: integer(0, 32000), y: integer(0, 32000) }));
+  registry.add('inspect_page', 'Live map of rendered controls. Filter by role, name/text query and nearby context. Empty strings mean any, offset starts at 0. Returns IDs, roles, names, states, bounds and nextOffset.',
+    { query: text(200), role: text(50), context: text(200), offset: integer(0, 10000) }, args => act('inspect_page', args));
+  registry.add('act', 'Operate one target: handle string, locator (empty strings for unused fields), or last-resort screenshot point. Value: text to fill or append (type), key, exact option label, numeric slider position, drag destination ID or x,y, resize dx,dy, else empty. Verify the outcome.',
+    { target, action: choice(...operations), value: text(10000) }, args => act('act', args));
+
+  async function check(name: string, args: { condition: Condition; target: TargetRef; expected: string; timeout_ms?: number }) {
+    if (['loaded','navigation','url_contains'].includes(args.condition)) {
+      return ctx.waitForPage(args.condition, args.expected, args.timeout_ms ?? 0);
+    }
+    if (args.condition === 'visual') return captureView(ctx, { expected: args.expected });
+    const result = await act(name, args);
+    if (name === 'verify' && result && typeof result === 'object' && 'needsVision' in result && result.needsVision) {
+      return captureView(ctx, result);
+    }
+    return result;
+  }
+  registry.add('wait_for', 'Wait for an outcome up to 10000 ms. Target a locator for a new menu/dialog or a prior ID for changed. Empty target for loaded, navigation or url_contains. Expected is text/value/URL substring or empty.',
+    { target, condition: choice(...conditions), expected: text(500), timeout_ms: integer(1, 10000) }, args => check('wait_for', args));
+  registry.add('verify', 'Reinspect one target, returning verified and current state. Expected is text/value/URL substring or empty. Use visual and empty target for a fresh screenshot when the DOM cannot prove the result.',
+    { target, condition: choice(...conditions, 'visual'), expected: text(500) }, args => check('verify', args));
+
+  // Earlier clients use these aliases. All interactions share the same resolver.
+  registry.add('click', 'Click one inspected ID. Prefer act.', { id }, args => act('act', { target: args.id, action: 'click', value: '' }));
+  registry.add('focus_element', 'Show, focus or hover an inspected ID.', { id, action: choice('show','focus','hover') },
+    args => act('act', { target: args.id, action: args.action === 'show' ? 'scroll_to' : args.action, value: '' }));
+  registry.add('fill', 'Replace ordinary field text without submitting.', { id, value: text(10000) },
+    args => act('act', { target: args.id, action: 'fill', value: args.value }));
+  registry.add('select_option', 'Select by exact label.', { id, label: text(300) },
+    args => act('act', { target: args.id, action: 'select', value: args.label }));
+  registry.add('press_key', 'Press a navigation or editing key.', { id, key: text(20) },
+    args => act('act', { target: args.id, action: 'press_key', value: args.key }));
 
   registry.add('site_edits', 'Manage local visual changes to the current site. status shows counts, save persists preview, undo drops unsaved edits, reset clears all saved changes including legacy styles.',
     { action: choice('status','save','undo','reset') }, async ({ action }) => {

@@ -1,0 +1,44 @@
+<!doctype html>
+<title>Local control tests</title>
+<style>
+  [contenteditable] { width:260px; padding:12px; border:1px solid; }
+  #overlay { position:fixed; inset:0; background:rgba(255,255,255,.2); z-index:100; }
+  #box { width:60px; height:30px; overflow:auto; resize:both; }
+</style>
+<nav aria-label="Repository navigation"><button>Code</button></nav>
+<div role="toolbar" aria-label="Repository toolbar">
+  <button>Add file</button><button aria-expanded="false" onclick="this.setAttribute('aria-expanded','true')">Code</button>
+</div>
+<form aria-label="Conversation">
+  <div id="editor" contenteditable="true" aria-label="Message"></div>
+  <button type="button" disabled id="send" aria-labelledby="send-name">↑</button><span id="send-name">Send message</span>
+</form>
+<label for="filter">Search list</label><input id="filter" value="draft">
+<label>Alerts<input type="checkbox" id="check"></label>
+<input type="password" placeholder="Sign in" value="hidden-password">
+<label>Card number<input value="hidden-card"></label>
+<label>Scale <input type="range" min="10" max="90" value="50"></label>
+<select aria-label="Theme"><option>Light</option><option>Dark</option></select>
+<div id="box">Resize</div>
+<canvas width="120" height="40" aria-label="Draw"></canvas>
+<div id="overlay" hidden></div>
+<script>
+  document.querySelector('form').oninput = () => {
+    setTimeout(() => { document.querySelector('#send').disabled = false; }, 240);
+  };
+  document.querySelector('#send').onclick = () => {
+    const text = document.querySelector('#editor').innerText;
+    setTimeout(() => {
+      const dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      dialog.setAttribute('aria-label', 'Sent');
+      dialog.textContent = text;
+      document.body.append(dialog);
+    }, 250);
+  };
+  const canvas = document.querySelector('canvas');
+  canvas.oncontextmenu = event => { event.preventDefault(); canvas.dataset.menu = 'yes'; };
+  canvas.ondblclick = () => canvas.dataset.double = 'yes';
+  canvas.onpointermove = event => { if (event.buttons) canvas.dataset.moved = 'yes'; };
+  canvas.onclick = event => { canvas.dataset.hit = Math.round(event.offsetX) + ',' + Math.round(event.offsetY); };
+</script>

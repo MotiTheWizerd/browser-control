@@ -93,7 +93,9 @@ summarize the discussion.” The agent can switch to an existing tab, open
 a missing site, inspect the destination and continue in the same turn.
 The side panel and the pop-out both operate in their original browser
 window. Use a model with function calling. The action log above a reply
-shows the browser tools the extension ran.
+shows the browser tools the extension ran. The header follows the
+current site. New and restored messages show only your own message text
+and attachments.
 
 The extension always offers the browser tools, including in resumed
 conversations. Each turn starts with the current hostname, the message
@@ -135,6 +137,38 @@ A website may ignore synthetic input. The agent cannot execute arbitrary
 JavaScript. Each turn is limited to 16 provider rounds and 32 browser
 calls. If you change tabs manually during a request, send a new message
 to continue on the new tab.
+
+### Finding a control and verifying an action
+
+- **Inspect** with `inspect_page`. The agent gets a map of rendered
+  controls with roles, accessible names, labels, nearby text, state,
+  bounds and fresh handles. Ordinary field values can include unsent
+  drafts and are limited to 240 characters. Filter by role, query or
+  nearby context. Each page contains up to 30 controls.
+- **Act** with `act`. An inspected handle or a locator can identify a
+  single target. For example, specify a button called Code near Add file.
+  The resolver checks names, labels, text and context, with simple CSS
+  selectors available as a fallback. Ambiguity returns candidates.
+  The agent can focus, hover, scroll to a target, click, double-click,
+  right-click, fill, append text, press keys, select options, check,
+  uncheck, toggle, drag, resize and set sliders. Protected interactions
+  still require approval. Changes to form fields and drag or resize
+  actions can take effect immediately.
+- **Wait** with `wait_for`. The agent can wait up to ten seconds for
+  a control to appear, disappear, become enabled or change state, or
+  for navigation to finish. A timeout returns an unmet condition.
+- **Verify** with `verify`. A click can be dispatched without proving
+  that a submission succeeded. The agent can inspect a subsequent
+  dialog, message or other postcondition. Ambiguous or stale controls
+  require another inspection.
+
+For a visual-only task, the agent can request a fresh screenshot and
+use its capture ID and viewport coordinates. Each coordinate action
+requires approval. A capture expires after 90 seconds, after another
+capture, or when the current viewport no longer matches. The extension
+uses page events. Apps that require trusted hardware input, native
+browser menus, and some canvas or remote-desktop widgets may ignore
+these events. The browser permissions are unchanged.
 
 ### Local website changes
 
@@ -192,11 +226,15 @@ provider calls. For a browser test, run
 `BROWSER_BIN=/usr/bin/brave-browser node scripts/browser-smoke.mjs`
 after building, adjusting the executable path as needed. It uses a
 temporary profile, fixture pages and scripted model responses. It checks
-the extension in the browser without using an API key.
+the extension in the browser without using an API key. Additional
+checks exercise the registry directly against local controls, including
+an editor that gets replaced, a button under an overlay and a canvas.
 
 ## Structure
 
 - `public/` contains the manifest and popup HTML copied into the build.
+- `src/content/` contains the control resolver and input handlers.
+  The build bundles them with dom-accessibility-api into `dist/dom.js`.
 - `src/browser/` holds the shared typed tool registry and browser actions.
   Register a schema and handler together. The registry builds provider
   definitions and validates arguments before dispatch. The context
