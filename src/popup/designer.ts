@@ -3,10 +3,18 @@ import { ChatError, streamReply, type Selection } from './chat-api.js';
 import { readCredential } from './credentials.js';
 import { sourceWindow } from './source.js';
 
-// Runs only for a preview request. No innerText, URLs or field values.
-function inspectDesign(expectedHost: string) {
+declare global { var quillButtonLabels: () => string[]; }
+
+// Only include button labels already named in the user's request.
+function inspectDesign(expectedHost: string, instruction: string) {
   if (location.hostname !== expectedHost) return;
   const names = new Set<string>(['html', 'body']);
+  if (/\bbutton\b/i.test(instruction)) {
+    const words = ' ' + instruction.toLowerCase().replace(/[^a-z0-9_-]+/g, ' ') + ' ';
+    for (const name of globalThis.quillButtonLabels()) {
+      if (/^[a-z0-9][a-z0-9 _-]{0,59}$/.test(name) && words.includes(' ' + name + ' ')) names.add('button:' + name);
+    }
+  }
   const elements = document.getElementsByTagName('*');
   for (let i = 0; i < Math.min(elements.length, 4000); i++) {
     const el = elements[i];
@@ -72,14 +80,15 @@ export function setupDesigner(selection: () => Selection) {
     }
   }
 
-  document.querySelector('#customize')!.addEventListener('click', () => {
-    host = request.value = '';
+  async function open(instruction = '', auto = false) {
+    host = '';
+    request.value = instruction;
     saved = undefined;
     document.querySelector('#design-host')!.textContent = '';
     status.textContent = '';
     dialog.showModal();
     request.focus();
-    void run(async signal => {
+    await run(async signal => {
       const tab = await active();
       const key = styleKey(tab.host);
       const rules = (await chrome.storage.local.get(key))[key];
@@ -89,8 +98,11 @@ export function setupDesigner(selection: () => Selection) {
       document.querySelector('#design-host')!.textContent = host;
       saved = rules ? compileDesign(rules) : undefined;
       discard();
+      if (auto) await preview(signal);
     });
-  });
+    return draft ? host : undefined;
+  }
+  document.querySelector('#customize')!.addEventListener('click', () => void open());
 
   async function checkTab(signal: AbortSignal) {
     const tab = await active();
@@ -107,21 +119,30 @@ export function setupDesigner(selection: () => Selection) {
     const target = { tabId };
     // Install on tabs already open when the extension was updated.
     await chrome.scripting.executeScript({ target, files: ['appearance.js'] });
-    const [page] = await chrome.scripting.executeScript({ target, func: inspectDesign, args: [host] });
+    const [page] = await chrome.scripting.executeScript({ target, func: inspectDesign, args: [host, request.value] });
     await checkTab(signal);
     if (!page?.documentId || !page.result) throw new ChatError('Cannot inspect this page.');
     const rules = (draft ?? saved)?.rules ?? [];
-    const data = JSON.stringify({ host, selectors: page.result, rules });
+    const targets = page.result.filter(name => name.startsWith('button:'));
+    const quoted = /["“]([a-z0-9][a-z0-9 _-]{0,59})["”]/i.exec(request.value);
+    if (quoted && /\bbutton\b/i.test(request.value)) {
+      const exact = 'button:' + quoted[1].toLowerCase();
+      if (!targets.includes(exact)) throw new ChatError('That button label was not found. Check the page and its wording.');
+      targets.splice(0, targets.length, exact);
+    }
+    const selectors = targets.length ? targets : page.result;
+    const data = JSON.stringify({ host, selectors, rules });
     const content = designPrompt + '\nSite data: ' + data + '\nUser request: ' + request.value.trim();
     let response = '';
     for await (const chunk of streamReply(model, key, [{ role: 'user', content }], signal)) {
       response += chunk;
       if (response.length > 20000) throw new ChatError('Try a smaller change.');
     }
-    const allowed = new Set([...page.result, ...rules.map(r => r.selector)]);
+    const allowed = new Set([...selectors, ...rules.map(r => r.selector)]);
     let design;
     try {
       design = compileDesign(JSON.parse(response.trim().replace(/^```(?:json)?\s*|\s*```$/gi, '')), allowed);
+      if (targets.length && !design.rules.some(r => targets.includes(r.selector))) throw new Error();
     } catch {
       throw new ChatError('No supported design returned. Try a simpler change to color, size, spacing or visibility.');
     }
@@ -179,4 +200,5 @@ export function setupDesigner(selection: () => Selection) {
     controller = undefined;
     discard();
   };
+  return open;
 }

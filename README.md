@@ -108,7 +108,15 @@ regions. It does not capture screenshots, embedded frames or video.
 
 ### Customize a website
 
-Click **Customize** in the source bar and describe a visual change, such as
+Ask in chat, for example "Change the green button that says ‘Code’ to
+have a red background." Direct English styling requests open a preview
+when page sharing is enabled. Use `/style` before the request to force
+this route. With sharing off, review the prefilled request and click
+**Preview changes** to share element information. This route uses the
+design model request without web search or prior chat messages. Named
+buttons match normalized text, including all buttons with the same label.
+
+Alternatively, click **Customize** in the source bar and describe a visual change, such as
 “Hide the sidebar and make paragraphs 19px.” Choose **Preview changes**.
 Review the page and the proposed rules. You can request refinements,
 discard the preview, or choose **Save for this site**. Closing the editor

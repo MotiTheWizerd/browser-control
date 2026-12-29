@@ -1,3 +1,4 @@
+import { designRequest } from './design-intent.js';
 import { setupDesigner } from './designer.js';
 import { ChatError, streamReply, type Message, type Selection } from './chat-api.js';
 import type { Provider } from './models.js';
@@ -192,6 +193,30 @@ async function syncSelection() {
 async function submit() {
   const draft = input.value;
   if (pending || reading || (!draft.trim() && !images.length)) return;
+  const edit = !images.length && designRequest(draft);
+  if (edit) {
+    const chat = conversations[selection.provider];
+    const model = selection.model;
+    const host = await openDesigner(edit, sharesThread());
+    if (!host) return;
+    input.value = '';
+    updateControls();
+    const question: Message = { role: 'user', content: draft.trim(), source: host + ' · Customize' };
+    const answer: Message = { role: 'assistant', content: 'I applied a temporary preview on **' + host
+      + '**. Use **Save for this site** to keep it. Closing Customize discards unsaved changes.' };
+    chat.messages.push(question, answer);
+    welcome.hidden = true;
+    addMessage(question);
+    addMessage(answer);
+    scrollToLatest();
+    try {
+      await saveChat(chat, model, { topic: host, postId: 'page' });
+    } catch {
+      error.hidden = false;
+      error.textContent = 'Preview applied but chat history could not be saved.';
+    }
+    return;
+  }
   const controller = new AbortController();
   pending = controller;
   updateControls();
@@ -367,4 +392,4 @@ window.addEventListener('pagehide', () => pending?.abort());
 chrome.storage.local.onChanged.addListener(syncSelection);
 void syncSelection();
 
-setupDesigner(() => selection);
+const openDesigner = setupDesigner(() => selection);
